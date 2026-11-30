@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation } from 'convex/react';
 
@@ -23,14 +23,14 @@ import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
-import { useLivePaginated, useRefreshKey } from '@/lib/convex/hooks';
+import { useLivePaginated, useLiveQuery, useRefreshKey } from '@/lib/convex/hooks';
 import type { Email, Mailbox } from '@/lib/convex/types';
 import { listDate } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 
 import { BatchRow } from './batch-row';
 import { EmailRow } from './email-row';
-import { FOLDERS, folderLabel, type MailFolder } from './folders';
+import { folderLabel, folderMeta as metaFor, isCustomFolder, useCustomFolders, type MailFolder } from './folders';
 import { usePendingChanges, withPending } from './pending-changes';
 import { openEmail as openMessage } from './use-email';
 import { useEmailActions } from './use-email-actions';
@@ -40,7 +40,7 @@ const PAGE = 40;
 
 export function InboxScreen() {
   const theme = useTheme();
-  const { mailboxes, mailbox, folder, unreadByMailbox } = useWorkspace();
+  const { mailboxes, mailbox, folder, setFolder, unreadByMailbox } = useWorkspace();
   const { key, refreshing, refresh } = useRefreshKey();
   const [search, setSearch] = useState('');
   const sheet = useActionSheet();
@@ -48,6 +48,14 @@ export function InboxScreen() {
   const markAllAsRead = useMutation(api.emails.markAllAsRead);
 
   const unread = mailbox ? (unreadByMailbox[mailbox._id] ?? 0) : 0;
+  const customFolders = useCustomFolders(mailbox?._id);
+  // The open custom folder was deleted (here or on the website): back to the inbox.
+  const folderList = useLiveQuery(api.inboxRules.listFolders, mailbox ? { mailboxId: mailbox._id } : 'skip');
+  useEffect(() => {
+    if (folderList.status === 'success' && isCustomFolder(folder) && !folderList.data.some((f) => f.key === folder)) {
+      setFolder('inbox');
+    }
+  }, [folderList, folder, setFolder]);
 
   const openMenu = () => {
     if (!mailbox) return;
@@ -71,6 +79,7 @@ export function InboxScreen() {
               },
             ]
           : []),
+        { label: 'Inbox rules', icon: 'filter', onPress: () => router.push({ pathname: '/inbox-rules', params: { mailboxId: mailbox._id } }) },
         { label: 'New campaign', icon: 'campaign', onPress: () => router.push({ pathname: '/campaign-new', params: { mailboxId: mailbox._id } }) },
         { label: 'Mailbox settings', icon: 'settings', onPress: () => router.push(`/mailbox-settings/${mailbox._id}`) },
       ],
@@ -80,7 +89,7 @@ export function InboxScreen() {
   const header = (
     <Stack.Screen
       options={{
-        headerTitle: () => <MailboxTitle mailbox={mailbox} folder={folder} />,
+        headerTitle: () => <MailboxTitle mailbox={mailbox} label={folderLabel(folder, customFolders)} />,
         headerRight: () => (
           <View style={styles.headerButtons}>
             {mailbox ? <IconButton icon="more" label="Mailbox actions" onPress={openMenu} color={theme.accent} /> : null}
@@ -98,7 +107,7 @@ export function InboxScreen() {
           Platform.OS === 'web'
             ? undefined
             : {
-                placeholder: `Search ${folderLabel(folder)}`,
+                placeholder: `Search ${folderLabel(folder, customFolders)}`,
                 onChangeText: (e) => setSearch(e.nativeEvent.text),
                 onCancelButtonPress: () => setSearch(''),
                 hideWhenScrolling: true,
@@ -178,12 +187,13 @@ export function InboxScreen() {
   );
 }
 
-function MailboxTitle({ mailbox, folder }: { mailbox: Mailbox | null; folder: MailFolder }) {
+// Old: function MailboxTitle({ mailbox, folder }: { mailbox: Mailbox | null; folder: MailFolder }) {
+function MailboxTitle({ mailbox, label }: { mailbox: Mailbox | null; label: string }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${folderLabel(folder)}, ${mailbox?.fullAddress ?? ''}. Switch mailbox or folder`}
+      accessibilityLabel={`${label}, ${mailbox?.fullAddress ?? ''}. Switch mailbox or folder`}
       onPress={() => {
         haptic('selection');
         router.push('/mailbox-picker');
@@ -191,7 +201,7 @@ function MailboxTitle({ mailbox, folder }: { mailbox: Mailbox | null; folder: Ma
       hitSlop={8}
       style={styles.title}>
       <View style={styles.titleLine}>
-        <ThemedText type="subheading">{folderLabel(folder)}</ThemedText>
+        <ThemedText type="subheading">{label}</ThemedText>
         <Icon name="chevronDown" size={12} color={theme.accent} />
       </View>
       {mailbox ? (
@@ -234,6 +244,7 @@ function MailList({
   const drafts = useLocalDrafts(folder === 'drafts' ? mailbox._id : '__none__');
   const names = useNameMaps(emails);
   const actions = useEmailActions();
+  const customFolders = useCustomFolders(mailbox._id);
 
   const items = useMemo<Item[]>(() => {
     const term = search.trim().toLowerCase();
@@ -330,14 +341,15 @@ function MailList({
 
   const listHeader = Platform.OS === 'web' ? (
     <View style={styles.webSearch}>
-      <SearchField value={search} onChangeText={onSearch} placeholder={`Search ${folderLabel(folder)}`} />
+      <SearchField value={search} onChangeText={onSearch} placeholder={`Search ${folderLabel(folder, customFolders)}`} />
     </View>
   ) : null;
 
   if (list.status === 'loading') return <ListSkeleton />;
   if (list.status === 'error' && list.items.length === 0) return <ErrorState error={list.error} onRetry={onRefresh} />;
 
-  const folderMeta = FOLDERS.find((f) => f.key === folder)!;
+  // Old: const folderMeta = FOLDERS.find((f) => f.key === folder)!;
+  const folderMeta = metaFor(folder, customFolders);
 
   return (
     <FlatList
@@ -363,7 +375,7 @@ function MailList({
             description={
               list.canLoadMore
                 ? `Nothing in the ${list.items.length} most recent messages matches "${search}". Scroll the full list to load older mail.`
-                : `Nothing in ${folderLabel(folder)} matches "${search}".`
+                : `Nothing in ${folderLabel(folder, customFolders)} matches "${search}".`
             }
           />
         ) : (

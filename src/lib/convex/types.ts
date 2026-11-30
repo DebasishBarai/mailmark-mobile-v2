@@ -110,6 +110,75 @@ export type Email = SystemFields<'emails'> & {
   repliedAt?: number;
   inReplyTo?: string;
   scheduledAt?: number;
+  // Inbox rules (convex/inboxRules.ts in the website repo).
+  important?: boolean;
+  ruleId?: Id<'inboxRules'>;
+  listUnsubscribe?: string;
+  listUnsubscribePost?: string;
+  unsubscribeCheckedAt?: number;
+  unsubscribedAt?: number;
+  unsubscribeMethod?: 'one-click' | 'mailto';
+};
+
+/** A folder of one mailbox: built in (inbox, archive, blocked, ...) or one the user made. */
+export type MailFolderInfo = {
+  /** What emails carry in `folder`: "inbox", "archive", "custom-<id>", ... */
+  key: string;
+  name: string;
+  type: 'system' | 'custom';
+  id: Id<'mailFolders'> | null;
+  total: number;
+};
+
+export type RuleConditions = {
+  fromAddresses?: string[];
+  fromDomains?: string[];
+  subjectContains?: string[];
+  toAddresses?: string[];
+};
+
+export type RuleActions = {
+  moveToFolder?: string;
+  markRead?: boolean;
+  markImportant?: boolean;
+  skipInbox?: boolean;
+  blockSender?: boolean;
+};
+
+export type InboxRule = SystemFields<'inboxRules'> & {
+  userId: Id<'users'>;
+  mailboxId: Id<'mailboxes'>;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  match: 'any' | 'all';
+  conditions: RuleConditions;
+  actions: RuleActions;
+  kind?: 'blocklist';
+  createdAt: number;
+  updatedAt: number;
+  /** Plain words, e.g. "From @client.com: move to Clients". */
+  summary: string;
+  folderName: string | null;
+};
+
+export type ApplyRuleResult = { scanned: number; matched: number; continuing: boolean };
+
+export type UnsubscribeInfo = {
+  available: boolean;
+  method: 'one-click' | 'mailto' | null;
+  host: string | null;
+  mailtoAddress: string | null;
+  sender: string;
+  unsubscribedAt: number | null;
+};
+
+export type UnsubscribeResult = {
+  unsubscribed: true;
+  method: 'one-click' | 'mailto';
+  blocked: boolean;
+  sender: string;
+  mailtoAddress?: string | null;
 };
 
 export type AttachmentMeta = { filename: string; contentType: string; size: number };

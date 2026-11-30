@@ -8,7 +8,7 @@ import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
 import { haptic } from '@/lib/haptics';
 
-import { FOLDERS } from './folders';
+import { FOLDERS, useCustomFolders } from './folders';
 
 /**
  * The "Mailboxes" sheet: folders of the open mailbox, then every mailbox on
@@ -24,6 +24,7 @@ export function MailboxPickerScreen() {
     .filter((g) => g.mailboxes.length > 0);
 
   const close = () => router.back();
+  const customFolders = useCustomFolders(mailbox?._id);
 
   return (
     // nestedScrollEnabled lets the Android sheet see this list, so a downward
@@ -58,6 +59,50 @@ export function MailboxPickerScreen() {
               showChevron={false}
             />
           ))}
+        </Group>
+      ) : null}
+
+      {mailbox ? (
+        <Group title="Folders" footer="Inbox rules sort new mail into folders as it arrives.">
+          {customFolders.map((f) => (
+            <ListRow
+              key={f.key}
+              title={f.name}
+              icon="folder"
+              iconColor={f.key === folder ? theme.accent : undefined}
+              right={
+                f.key === folder ? (
+                  <Icon name="check" size={16} color={theme.accent} />
+                ) : f.total > 0 ? (
+                  <ThemedText type="caption" themeColor="textMuted">
+                    {f.total}
+                  </ThemedText>
+                ) : undefined
+              }
+              onPress={() => {
+                haptic('selection');
+                setFolder(f.key);
+                close();
+              }}
+              showChevron={false}
+            />
+          ))}
+          <ListRow
+            title="Inbox rules"
+            icon="filter"
+            onPress={() => {
+              close();
+              router.push({ pathname: '/inbox-rules', params: { mailboxId: mailbox._id } });
+            }}
+          />
+          <ListRow
+            title="Manage folders"
+            icon="settings"
+            onPress={() => {
+              close();
+              router.push({ pathname: '/mail-folders', params: { mailboxId: mailbox._id } });
+            }}
+          />
         </Group>
       ) : null}
 

@@ -66,6 +66,10 @@ None. The app needs no backend or database changes: it calls only Convex
 functions the website already calls, with the same arguments (the list is in
 `src/lib/convex/api.ts`).
 
+Inbox rules, folders and one-click unsubscribe use the `inboxRules` and
+`inboxRulesActions` functions, which ship with the website's inbox rules
+change; deploy that backend before releasing a build that shows these screens.
+
 ### Notifications
 
 The backend sends a push through the Expo Push Service the moment new mail

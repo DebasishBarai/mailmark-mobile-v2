@@ -143,6 +143,10 @@ function RootNavigator() {
         <Stack.Screen name="signature" options={{ presentation: 'modal', headerShown: true, title: 'Signature' }} />
         <Stack.Screen name="setup-call" options={{ presentation: 'modal', headerShown: true, title: 'Free setup call' }} />
         <Stack.Screen name="business-address" options={{ presentation: 'modal', headerShown: true, title: 'Mailing address' }} />
+        <Stack.Screen name="inbox-rules" options={{ presentation: 'modal', headerShown: true, title: 'Inbox rules' }} />
+        <Stack.Screen name="rule-editor" options={{ presentation: 'modal', headerShown: true, title: 'Rule' }} />
+        <Stack.Screen name="mail-folders" options={{ presentation: 'modal', headerShown: true, title: 'Folders' }} />
+        <Stack.Screen name="sort-sender" options={{ presentation: 'modal', headerShown: true, title: 'Always move' }} />
         <Stack.Screen
           name="mailbox-picker"
           options={{

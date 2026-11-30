@@ -1,8 +1,8 @@
 import { useQueries } from 'convex/react';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useSession } from '@/features/auth/session';
-import type { MailFolder } from '@/features/mail/folders';
+import { isCustomFolder, type MailFolder } from '@/features/mail/folders';
 import { unreadDelta, usePendingChanges } from '@/features/mail/pending-changes';
 import { api } from '@/lib/convex/api';
 import { useLiveQuery, type LiveQuery } from '@/lib/convex/hooks';
@@ -85,7 +85,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     local.get<string | null>('lastMailbox', null).then(setSelectedId);
   }, []);
 
+  const selectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
   const selectMailbox = useCallback((id: Id<'mailboxes'>) => {
+    // Switching mailbox keeps the folder, except a custom folder, which
+    // belongs to the mailbox being left.
+    if (selectedRef.current !== id) setFolder((f) => (isCustomFolder(f) ? 'inbox' : f));
     setSelectedId(id);
     void local.set('lastMailbox', id);
   }, []);

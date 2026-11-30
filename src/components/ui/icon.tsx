@@ -17,6 +17,7 @@ export const Icons = {
   drafts: { ios: 'doc.text', android: 'drafts', web: 'drafts' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   archive: { ios: 'archivebox', android: 'archive', web: 'archive' },
+  folder: { ios: 'folder', android: 'folder', web: 'folder' },
   reply: { ios: 'arrowshape.turn.up.left', android: 'reply', web: 'reply' },
   campaign: { ios: 'megaphone', android: 'campaign', web: 'campaign' },
   domain: { ios: 'globe', android: 'domain', web: 'domain' },

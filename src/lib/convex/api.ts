@@ -16,6 +16,13 @@ import { makeFunctionReference, type PaginationOptions, type PaginationResult } 
 
 import type {
   Affiliate,
+  ApplyRuleResult,
+  InboxRule,
+  MailFolderInfo,
+  RuleActions,
+  RuleConditions,
+  UnsubscribeInfo,
+  UnsubscribeResult,
   ApiKey,
   AttachmentData,
   AwsAccount,
@@ -110,6 +117,61 @@ export const api = {
     toggleStar: mutation<{ emailId: Id<'emails'> }>('emails:toggleStar'),
     moveToFolder: mutation<{ emailId: Id<'emails'>; folder: string }>('emails:moveToFolder'),
     cancelScheduledEmail: mutation<{ emailId: Id<'emails'> }>('emails:cancelScheduledEmail'),
+  },
+
+  // Inbox rules and custom folders, as the website's mailbox page calls them.
+  inboxRules: {
+    listFolders: query<{ mailboxId: Id<'mailboxes'> }, MailFolderInfo[]>('inboxRules:listFolders'),
+    createFolder: mutation<
+      { mailboxId: Id<'mailboxes'>; name: string },
+      { id: Id<'mailFolders'>; key: string; name: string; created: boolean }
+    >('inboxRules:createFolder'),
+    renameFolder: mutation<{ folderId: Id<'mailFolders'>; name: string }, { id: Id<'mailFolders'>; key: string; name: string }>(
+      'inboxRules:renameFolder',
+    ),
+    deleteFolder: mutation<{ folderId: Id<'mailFolders'> }, { deleted: true; rulesDisabled: number }>('inboxRules:deleteFolder'),
+    listRules: query<{ mailboxId: Id<'mailboxes'> }, InboxRule[]>('inboxRules:listRules'),
+    createRule: mutation<
+      {
+        mailboxId: Id<'mailboxes'>;
+        name?: string;
+        enabled?: boolean;
+        match?: 'any' | 'all';
+        position?: 'top' | 'bottom';
+        conditions: RuleConditions;
+        actions: RuleActions;
+      },
+      Id<'inboxRules'>
+    >('inboxRules:createRule'),
+    updateRule: mutation<{
+      ruleId: Id<'inboxRules'>;
+      name?: string;
+      enabled?: boolean;
+      match?: 'any' | 'all';
+      conditions?: RuleConditions;
+      actions?: RuleActions;
+    }>('inboxRules:updateRule'),
+    deleteRule: mutation<{ ruleId: Id<'inboxRules'> }>('inboxRules:deleteRule'),
+    reorderRules: mutation<{ mailboxId: Id<'mailboxes'>; ruleIds: Id<'inboxRules'>[] }>('inboxRules:reorderRules'),
+    applyRuleToExisting: mutation<{ ruleId: Id<'inboxRules'> }, ApplyRuleResult>('inboxRules:applyRuleToExisting'),
+    alwaysMoveSender: mutation<
+      {
+        emailId: Id<'emails'>;
+        scope: 'sender' | 'domain';
+        folderKey?: string;
+        newFolderName?: string;
+        applyToExisting?: boolean;
+      },
+      { ruleId: Id<'inboxRules'>; created: boolean; folderKey: string; applied: ApplyRuleResult | null }
+    >('inboxRules:alwaysMoveSender'),
+    blockSender: mutation<{ emailId: Id<'emails'> }, { ruleId: Id<'inboxRules'>; sender: string }>('inboxRules:blockSender'),
+    setImportant: mutation<{ emailId: Id<'emails'>; important: boolean }>('inboxRules:setImportant'),
+  },
+
+  inboxRulesActions: {
+    /** Whether a received email can be unsubscribed from (List-Unsubscribe headers only). */
+    getUnsubscribeOptions: action<{ emailId: Id<'emails'> }, UnsubscribeInfo>('inboxRulesActions:getUnsubscribeOptions'),
+    unsubscribe: action<{ emailId: Id<'emails'>; block?: boolean }, UnsubscribeResult>('inboxRulesActions:unsubscribe'),
   },
 
   ses: {

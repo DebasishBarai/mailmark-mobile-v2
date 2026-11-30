@@ -19,7 +19,9 @@ import { AttachmentList } from './attachment-list';
 import { ConversationList, useConversation } from './conversation';
 import { DeliveryPanel } from './delivery-panel';
 import { EmailBodyView } from './email-body-view';
-import { folderLabel } from './folders';
+import { UnsubscribeBanner } from '@/features/rules/unsubscribe-banner';
+
+import { folderLabel, useCustomFolders } from './folders';
 import { queueMailChange, usePendingChanges, withPending } from './pending-changes';
 import { useEmailActions } from './use-email-actions';
 import { useEmail, type EmailLocation } from './use-email';
@@ -58,6 +60,7 @@ function Reader({ email }: { email: Email }) {
   const names = useNameMaps([email]);
   const ownAvatars = useOwnAvatars();
   const conversation = useConversation(email);
+  const customFolders = useCustomFolders(email.mailboxId);
   const marked = useRef(false);
   const [showDetails, setShowDetails] = useState(false);
   const [imagesAllowed, setImagesAllowed] = useState(!prefs.blockRemoteImages);
@@ -125,7 +128,9 @@ function Reader({ email }: { email: Email }) {
             />
           </View>
           <View style={styles.badges}>
-            <Badge label={folderLabel(email.folder)} />
+            {/* Old: <Badge label={folderLabel(email.folder)} /> */}
+            <Badge label={folderLabel(email.folder, customFolders)} />
+            {email.important ? <Badge label="Important" tone="accent" /> : null}
             {email.batchId ? (
               <Pressable onPress={() => router.push(`/campaign/${encodeURIComponent(email.batchId!)}`)}>
                 <Badge label="Campaign" tone="accent" icon="campaign" />
@@ -167,6 +172,7 @@ function Reader({ email }: { email: Email }) {
           {showDetails ? <AddressDetails email={email} names={names} /> : null}
 
           {outgoing ? <DeliveryPanel email={email} /> : null}
+          <UnsubscribeBanner email={email} />
 
           {email.folder === 'outbox' ? (
             <Button
