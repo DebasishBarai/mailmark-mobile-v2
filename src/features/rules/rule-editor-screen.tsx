@@ -52,7 +52,9 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
   const createFolder = useMutation(api.inboxRules.createFolder);
   const apply = useMutation(api.inboxRules.applyRuleToExisting);
 
-  const [name, setName] = useState(rule?.name ?? '');
+  // An unnamed rule carries its summary as its name; start it blank so the
+  // server names it after what it does once saved.
+  const [name, setName] = useState(rule && rule.name !== rule.summary ? rule.name : '');
   const [match, setMatch] = useState<'any' | 'all'>(rule?.match ?? 'any');
   const [fromText, setFromText] = useState((rule?.conditions.fromAddresses ?? []).join('\n'));
   const [domainText, setDomainText] = useState((rule?.conditions.fromDomains ?? []).map((d) => `@${d}`).join('\n'));

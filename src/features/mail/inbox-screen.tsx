@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation } from 'convex/react';
 
@@ -23,14 +23,14 @@ import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
-import { useLivePaginated, useRefreshKey } from '@/lib/convex/hooks';
+import { useLivePaginated, useLiveQuery, useRefreshKey } from '@/lib/convex/hooks';
 import type { Email, Mailbox } from '@/lib/convex/types';
 import { listDate } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 
 import { BatchRow } from './batch-row';
 import { EmailRow } from './email-row';
-import { folderLabel, folderMeta as metaFor, useCustomFolders, type MailFolder } from './folders';
+import { folderLabel, folderMeta as metaFor, isCustomFolder, useCustomFolders, type MailFolder } from './folders';
 import { usePendingChanges, withPending } from './pending-changes';
 import { openEmail as openMessage } from './use-email';
 import { useEmailActions } from './use-email-actions';
@@ -40,7 +40,7 @@ const PAGE = 40;
 
 export function InboxScreen() {
   const theme = useTheme();
-  const { mailboxes, mailbox, folder, unreadByMailbox } = useWorkspace();
+  const { mailboxes, mailbox, folder, setFolder, unreadByMailbox } = useWorkspace();
   const { key, refreshing, refresh } = useRefreshKey();
   const [search, setSearch] = useState('');
   const sheet = useActionSheet();
@@ -49,6 +49,13 @@ export function InboxScreen() {
 
   const unread = mailbox ? (unreadByMailbox[mailbox._id] ?? 0) : 0;
   const customFolders = useCustomFolders(mailbox?._id);
+  // The open custom folder was deleted (here or on the website): back to the inbox.
+  const folderList = useLiveQuery(api.inboxRules.listFolders, mailbox ? { mailboxId: mailbox._id } : 'skip');
+  useEffect(() => {
+    if (folderList.status === 'success' && isCustomFolder(folder) && !folderList.data.some((f) => f.key === folder)) {
+      setFolder('inbox');
+    }
+  }, [folderList, folder, setFolder]);
 
   const openMenu = () => {
     if (!mailbox) return;
