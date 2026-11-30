@@ -141,6 +141,19 @@ function Settings({ mailbox }: { mailbox: Mailbox }) {
         />
       </Group>
 
+      <Group title="Inbox rules" footer="Sort new mail into folders, mark it read or important, or block senders, as it arrives.">
+        <ListRow
+          title="Rules"
+          icon="filter"
+          onPress={() => router.push({ pathname: '/inbox-rules', params: { mailboxId: mailbox._id } })}
+        />
+        <ListRow
+          title="Folders"
+          icon="folder"
+          onPress={() => router.push({ pathname: '/mail-folders', params: { mailboxId: mailbox._id } })}
+        />
+      </Group>
+
       <Group
         title="Sender groups"
         footer="Saved recipient lists you can add to the To field or a campaign in one tap."

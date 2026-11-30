@@ -2,11 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
 import { LoadingState } from '@/components/ui';
-import type { MailFolder } from '@/features/mail/folders';
+import { isKnownFolder } from '@/features/mail/folders';
 import { useWorkspace } from '@/features/workspace/workspace';
 import type { Id } from '@/lib/convex/types';
 
-const FOLDER_KEYS: MailFolder[] = ['inbox', 'sent', 'outbox', 'drafts', 'trash'];
+// Old: const FOLDER_KEYS: MailFolder[] = ['inbox', 'sent', 'outbox', 'drafts', 'trash'];
 
 /** mailmark://mailbox/{id}[?folder=sent]: switch Mail to that mailbox. */
 export default function MailboxRoute() {
@@ -17,7 +17,8 @@ export default function MailboxRoute() {
     if (mailboxes.status === 'loading') return;
     if (mailboxes.data?.some((m) => m._id === id)) {
       selectMailbox(id as Id<'mailboxes'>);
-      setFolder(FOLDER_KEYS.includes(folder as MailFolder) ? (folder as MailFolder) : 'inbox');
+      // Old: setFolder(FOLDER_KEYS.includes(folder as MailFolder) ? (folder as MailFolder) : 'inbox');
+      setFolder(folder && isKnownFolder(folder) ? folder : 'inbox');
     }
     router.replace('/');
   }, [mailboxes.status, mailboxes.data, id, folder, selectMailbox, setFolder]);

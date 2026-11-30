@@ -18,7 +18,11 @@ same way the website does (for example, mailboxes per domain with
 | Multiple mailboxes | Sidebar per domain | `domains.listForCurrentUser`, `mailboxes.listByDomain` | Mailbox sheet grouped by domain with unread counts; last choice remembered | None |
 | Read / unread, star | Buttons in reader | `emails.markAsRead/markAsUnread/toggleStar/markAllAsRead` | Auto-read on open, swipe right to toggle, long-press menu, "Mark all read" | None |
 | Delete | Move to trash | `emails.moveToFolder` | Swipe to Trash with Undo toast; restore from Trash (no permanent delete, as on the website) | None |
-| Archive | Not in Mailmark | — | Trash with undo instead (an extra folder would hide mail on the website) | — |
+| Archive, Blocked | Mailbox page folder nav (filled by inbox rules) | `emails.listByFolderPaginated` | Listed in the folder sheet; swipe still offers Trash with undo | None |
+| Custom folders | Sidebar "Folders" section, Folders tab of the rules dialog | `inboxRules.listFolders/createFolder/renameFolder/deleteFolder` | Folder sheet lists them; Folders screen to add, rename, delete | None |
+| Inbox rules | Rules dialog: conditions (address list, domain, subject, sent to; any/all), actions (folder, read, important, skip inbox, block), drag to reorder, on/off, apply to existing | `inboxRules.listRules/createRule/updateRule/deleteRule/reorderRules/applyRuleToExisting` | Rules screen with on/off switches; long-press to move up/down/top, apply to existing, delete; same editor fields. Reorder is by menu rather than drag | None |
+| Always move sender / domain, block sender, important | Sort menu in the reader | `inboxRules.alwaysMoveSender/blockSender/setImportant` | Long-press / More menu on a message | None |
+| One-click unsubscribe | Banner in the reader (List-Unsubscribe headers only) | `inboxRulesActions.getUnsubscribeOptions/unsubscribe` | Same banner with Unsubscribe and Unsubscribe & block | None |
 | Search | Filter over loaded page | client-side | Native header search bar over loaded mail, with a hint to load more | None |
 | Display names | contacts + own mailbox names | `contacts.namesByEmails`, `mailboxes.displayNamesForCurrentUser` | Same precedence as web | None |
 | Reader, HTML | Sandboxed iframe; message taken from the folder list | `emails.listByFolderPaginated`, `ses.fetchEmailBody` | Auto-height WebView, scripts blocked by CSP, links to in-app browser, `mailto:` to compose, optional remote-image blocking, tracking pixel stripped on own mail | None |
