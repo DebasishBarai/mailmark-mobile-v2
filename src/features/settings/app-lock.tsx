@@ -1,7 +1,8 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Keyboard, StyleSheet, View } from 'react-native';
 
+import { Overlay } from '@/components/feedback/overlay';
 import { LogoMark } from '@/components/logo';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
@@ -16,7 +17,9 @@ const RELOCK_AFTER_MS = 30_000;
 /**
  * Optional app lock: when enabled in Security settings, the app is covered on
  * launch and after it has been in the background for a while, until the user
- * passes Face ID / Touch ID / fingerprint or the device passcode.
+ * passes Face ID / Touch ID / fingerprint or the device passcode. The cover is
+ * an Overlay so an open draft or campaign, which iOS presents over the app, is
+ * covered too.
  */
 export function AppLockGate() {
   const theme = useTheme();
@@ -55,17 +58,22 @@ export function AppLockGate() {
   }, [enabled]);
 
   useEffect(() => {
-    if (enabled && locked) void unlock();
+    if (!enabled || !locked) return;
+    // A keyboard left up by a draft would sit over the cover.
+    Keyboard.dismiss();
+    void unlock();
   }, [enabled, locked, unlock]);
 
   if (!enabled || !locked) return null;
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]}>
-      <LogoMark size={56} />
-      <ThemedText type="heading">Mailmark is locked</ThemedText>
-      <Button title="Unlock" icon="faceId" onPress={unlock} />
-    </View>
+    <Overlay modal>
+      <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]}>
+        <LogoMark size={56} />
+        <ThemedText type="heading">Mailmark is locked</ThemedText>
+        <Button title="Unlock" icon="faceId" onPress={unlock} />
+      </View>
+    </Overlay>
   );
 }
 

@@ -15,7 +15,10 @@ export function ProgressBar({ value, color, height = 6 }: ProgressBarProps) {
   const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 
   return (
-    <View style={[styles.track, { backgroundColor: theme.backgroundSelected, height, borderRadius: height }]}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
+      style={[styles.track, { backgroundColor: theme.backgroundSelected, height, borderRadius: height }]}>
       <View
         style={{
           width: `${pct * 100}%`,

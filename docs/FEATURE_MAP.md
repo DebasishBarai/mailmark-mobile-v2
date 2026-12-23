@@ -23,7 +23,7 @@ same way the website does (for example, mailboxes per domain with
 | Inbox rules | Rules dialog: conditions (address list, domain, subject, sent to; any/all), actions (folder, read, important, skip inbox, block), drag to reorder, on/off, apply to existing | `inboxRules.listRules/createRule/updateRule/deleteRule/reorderRules/applyRuleToExisting` | Rules screen with on/off switches; long-press to move up/down/top, apply to existing, delete; same editor fields. Reorder is by menu rather than drag | None |
 | Always move sender / domain, block sender, important | Sort menu in the reader | `inboxRules.alwaysMoveSender/blockSender/setImportant` | Long-press / More menu on a message | None |
 | One-click unsubscribe | Banner in the reader (List-Unsubscribe headers only) | `inboxRulesActions.getUnsubscribeOptions/unsubscribe` | Same banner with Unsubscribe and Unsubscribe & block | None |
-| Search | Filter over loaded page | client-side | Native header search bar over loaded mail, with a hint to load more | None |
+| Search | Filter over loaded page | client-side | Native header search bar over loaded mail, with a "Search older mail" button that loads more | None |
 | Display names | contacts + own mailbox names | `contacts.namesByEmails`, `mailboxes.displayNamesForCurrentUser` | Same precedence as web | None |
 | Reader, HTML | Sandboxed iframe; message taken from the folder list | `emails.listByFolderPaginated`, `ses.fetchEmailBody` | Auto-height WebView, scripts blocked by CSP, links to in-app browser, `mailto:` to compose, optional remote-image blocking, tracking pixel stripped on own mail | None |
 | Attachments (read) | Download | `ses.getAttachment` | Saved to cache and opened in the share sheet (Files, Quick Look, other apps) | None |
@@ -46,7 +46,7 @@ same way the website does (for example, mailboxes per domain with
 | Feature | Website | Backend | Mobile | Change |
 | --- | --- | --- | --- | --- |
 | Campaign list | Sent folder grouped by `batchId` | `emails.listByFolderPaginated` (sent + outbox, every mailbox) | Campaigns tab: cards with delivered/opened/clicked/replied rates, load older | None |
-| Campaign detail | Recipient list in reader | same | Stat tiles, engagement funnel, recipient filters (opened, clicked, replied, pending, problems), link to follow-up sequence; notes when older pages of a very large campaign are not loaded yet | None |
+| Campaign detail | Recipient list in reader | same | Engagement funnel with counts and rates, recipient filters (opened, clicked, replied, pending, problems), link to follow-up sequence; notes when older pages of a very large campaign are not loaded yet | None |
 | Create: CSV import, merge fields | Compose "campaign" mode | client (`parseCSV`, `resolveMergeFields`) | 4-step modal: Audience → Message → Follow-ups → Review | None |
 | Google Sheets import | `/api/fetch-csv` | website API route | Same route | None |
 | Multiple sending mailboxes | Mailbox chooser | — | Chooser in Audience step | None |
@@ -106,6 +106,7 @@ same way the website does (for example, mailboxes per domain with
 | Feature | Implementation | Change |
 | --- | --- | --- |
 | Notifications (new mail, bounces and spam reports) | Instant server push (Expo Push Service) with Mark as read / Reply / Open and View campaign actions; OS-scheduled background check with local notifications where push is unavailable | `pushTokens` and `convex/push.ts` (added) |
+| Reading & sending settings | Block remote images, confirm before sending to invalid addresses (More → Reading & sending); stored on the device | None |
 | Notification preferences | Stored on the device and sent with the push token | `pushTokens.register` (added) |
 | Deep links | `mailmark://email/{id}?mailbox=&folder=`, `thread`, `campaign`, `sequence`, `mailbox`, `domain`; website URLs via `+native-intent.tsx` | None (universal links additionally need AASA / assetlinks files on the website) |
 | App lock | Face ID / Touch ID / fingerprint / passcode on launch and resume | None |

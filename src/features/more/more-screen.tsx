@@ -2,7 +2,7 @@ import { useUser } from '@clerk/expo';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, Badge, Group, Icon, ListRow, Screen } from '@/components/ui';
@@ -11,6 +11,7 @@ import { useSession } from '@/features/auth/session';
 import { planName } from '@/features/billing/plans';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { WebLinks } from '@/lib/config';
 import { api } from '@/lib/convex/api';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -27,6 +28,7 @@ const TINT = {
   play: '#2b7a78',
   billing: '#3f6b44',
   bell: '#c0392b',
+  reading: '#3a5f8a',
   lock: '#475569',
   palette: '#8a5a2b',
   user: '#3a5f8a',
@@ -103,6 +105,7 @@ export function MoreScreen() {
       <Group title="Account">
         <ListRow title="Plan & billing" icon="card" iconTint={TINT.billing} onPress={() => router.push('/billing')} />
         <ListRow title="Notifications" icon="bell" iconTint={TINT.bell} onPress={() => router.push('/notifications')} />
+        <ListRow title="Reading & sending" icon="mail" iconTint={TINT.reading} onPress={() => router.push('/mail-preferences')} />
         <ListRow title="Security" icon="lock" iconTint={TINT.lock} onPress={() => router.push('/security')} />
         <ListRow title="Appearance" icon="palette" iconTint={TINT.palette} onPress={() => router.push('/appearance')} />
         <ListRow title="AWS accounts" icon="cloud" iconTint={TINT.cloud} onPress={() => router.push('/aws-accounts')} />
@@ -120,7 +123,7 @@ export function MoreScreen() {
       </Group>
 
       <ThemedText type="caption" themeColor="textMuted" style={styles.version}>
-        Mailmark {Constants.expoConfig?.version ?? ''} · Privacy and terms at mailmark.dev
+        Mailmark {Constants.expoConfig?.version ?? ''}
       </ThemedText>
     </Screen>
   );

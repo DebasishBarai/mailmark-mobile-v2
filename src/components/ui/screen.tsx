@@ -1,8 +1,12 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+/** Room above the keyboard for the button under the last field. */
+const FORM_CLEARANCE = 80;
 
 export type ScreenProps = {
   children: ReactNode;
@@ -13,8 +17,9 @@ export type ScreenProps = {
   refreshing?: boolean;
   onRefresh?: () => void;
   contentContainerStyle?: ScrollViewProps['contentContainerStyle'];
-  ref?: Ref<ScrollView>;
-} & Omit<ScrollViewProps, 'children' | 'contentContainerStyle' | 'ref' | 'refreshControl'>;
+  /** Has text fields: scrolls the focused one, and what follows it, clear of the keyboard. */
+  form?: boolean;
+} & Omit<ScrollViewProps, 'children' | 'contentContainerStyle' | 'refreshControl'>;
 
 /**
  * The scrolling body of a pushed screen. Content is capped to a readable
@@ -29,7 +34,7 @@ export function Screen({
   refreshing,
   onRefresh,
   contentContainerStyle,
-  ref,
+  form,
   ...rest
 }: ScreenProps) {
   const theme = useTheme();
@@ -40,23 +45,26 @@ export function Screen({
     return <View style={[styles.root, { backgroundColor: theme.background }]}>{content}</View>;
   }
 
-  return (
-    <ScrollView
-      ref={ref}
-      style={[styles.root, { backgroundColor: theme.background }]}
-      contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.accent} colors={[theme.accent]} />
-        ) : undefined
-      }
-      {...rest}>
-      {content}
-    </ScrollView>
-  );
+  const scrollProps: ScrollViewProps = {
+    style: [styles.root, { backgroundColor: theme.background }],
+    contentContainerStyle: [styles.scrollContent, contentContainerStyle],
+    contentInsetAdjustmentBehavior: 'automatic',
+    keyboardShouldPersistTaps: 'handled',
+    keyboardDismissMode: 'interactive',
+    refreshControl: onRefresh ? (
+      <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.accent} colors={[theme.accent]} />
+    ) : undefined,
+    ...rest,
+  };
+
+  if (form) {
+    return (
+      <KeyboardAwareScrollView bottomOffset={FORM_CLEARANCE} {...scrollProps}>
+        {content}
+      </KeyboardAwareScrollView>
+    );
+  }
+  return <ScrollView {...scrollProps}>{content}</ScrollView>;
 }
 
 const styles = StyleSheet.create({

@@ -1,12 +1,14 @@
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Field, ListRow, Segmented, SwipeRow, type BadgeTone } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLivePaginated, useRefreshKey } from '@/lib/convex/hooks';
@@ -49,6 +51,7 @@ type Props = { tabs: React.ReactElement; refreshing: boolean; onRefresh: () => v
 function SuppressedList({ tabs, refreshing, onRefresh }: Props) {
   const theme = useTheme();
   const toast = useToast();
+  const sheet = useActionSheet();
   const page = useLivePaginated(api.suppressions.listForCurrentUser, {}, 50);
   const release = useMutation(api.suppressions.release);
   const addManual = useMutation(api.suppressions.addManual);
@@ -93,7 +96,7 @@ function SuppressedList({ tabs, refreshing, onRefresh }: Props) {
         <View style={styles.header}>
           {tabs}
           <ThemedText type="small" themeColor="textSecondary">
-            Addresses here are never sent to, from any mailbox. Swipe to release one.
+            Addresses here are never sent to, from any mailbox. Tap one to release it.
           </ThemedText>
           <Field value={email} onChangeText={setEmail} placeholder="Suppress an address…" autoCapitalize="none" keyboardType="email-address" onSubmitEditing={() => isValidEmail(email) && add()} />
           {isValidEmail(email) ? <Button title="Suppress address" size="sm" onPress={add} /> : null}
@@ -107,7 +110,9 @@ function SuppressedList({ tabs, refreshing, onRefresh }: Props) {
               title={s.email}
               subtitle={[listDate(s.createdAt), s.bounceSubType, s.diagnosticCode].filter(Boolean).join(' · ')}
               right={<Badge label={REASON[s.reason].label} tone={REASON[s.reason].tone} />}
-              onLongPress={() => doRelease(s)}
+              accessibilityHint="Shows actions"
+              onPress={() => sheet.show({ title: s.email, message: s.diagnosticCode, options: [{ label: 'Release address', icon: 'check', destructive: true, onPress: () => doRelease(s) }] })}
+              showChevron={false}
             />
           </View>
         </SwipeRow>

@@ -1,6 +1,8 @@
+import * as Clipboard from 'expo-clipboard';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { useActionSheet } from '@/components/feedback/action-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Chip } from '@/components/ui';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -21,14 +23,24 @@ export type RecipientFieldProps = {
   verification?: Record<string, Verification>;
   autoFocus?: boolean;
   trailing?: React.ReactNode;
+  /** What is typed but not yet a token, so a send does not leave it out. */
+  onPendingChange?: (text: string) => void;
   onFocus?: () => void;
 };
+
+function verdictText(v: Verification | undefined): string | undefined {
+  if (!v) return undefined;
+  if (!v.isValid) return `This address does not seem to accept mail${v.reason ? ` (${v.reason.replace(/_/g, ' ')})` : ''}.`;
+  if (v.result === 'catch_all' || v.result === 'unknown') return 'Mailmark could not confirm that this address exists.';
+  return 'Checked: this address accepts mail.';
+}
 
 /**
  * An address field that turns typed addresses into tokens on space, comma or
  * return, shows each token's verification verdict (MillionVerifier through
  * verification.verifyForCurrentUser, as the website's compose does), and
- * suggests people from the address book while typing.
+ * suggests people from the address book while typing. Tapping a token shows its
+ * verdict and lets it be edited or copied; only its × removes it.
  */
 export function RecipientField({
   label,
@@ -40,12 +52,20 @@ export function RecipientField({
   verification = {},
   autoFocus,
   trailing,
+  onPendingChange,
   onFocus,
 }: RecipientFieldProps) {
   const theme = useTheme();
-  const [text, setText] = useState('');
+  const sheet = useActionSheet();
+  const [text, setRawText] = useState('');
+  const [rejected, setRejected] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInput>(null);
+
+  const setText = (next: string) => {
+    setRawText(next);
+    onPendingChange?.(next);
+  };
 
   const commit = (raw: string) => {
     const parts = splitAddresses(raw);
@@ -57,7 +77,36 @@ export function RecipientField({
       haptic('selection');
     }
     setText(invalid.join(' '));
+    setRejected(invalid.length > 0 ? invalid.join(' ') : null);
   };
+
+  const type = (next: string) => {
+    setRejected(null);
+    // A comma, semicolon or return ends an address. A space only does once what
+    // precedes it is one, so a person's full name can be typed to find them.
+    const done = /[,;\n]$/.test(next) || (/\s$/.test(next) && splitAddresses(next).every(isValidEmail));
+    if (done && next.trim()) commit(next);
+    else setText(next);
+  };
+
+  const showToken = (email: string) =>
+    sheet.show({
+      title: email,
+      message: verdictText(verification[email.toLowerCase()]),
+      options: [
+        {
+          label: 'Edit address',
+          icon: 'pencil',
+          onPress: () => {
+            onChange(value.filter((v) => v !== email));
+            setText(email);
+            input.current?.focus();
+          },
+        },
+        { label: 'Copy address', icon: 'copy', onPress: () => void Clipboard.setStringAsync(email) },
+        { label: 'Remove', icon: 'close', destructive: true, onPress: () => onChange(value.filter((v) => v !== email)) },
+      ],
+    });
 
   const matches = useMemo(() => {
     const term = text.trim().toLowerCase();
@@ -93,6 +142,7 @@ export function RecipientField({
               label={email}
               tone={toneFor(email)}
               icon={toneFor(email) === 'danger' ? 'warning' : undefined}
+              onPress={() => showToken(email)}
               onRemove={() => onChange(value.filter((v) => v !== email))}
             />
           ))}
@@ -100,10 +150,7 @@ export function RecipientField({
             ref={input}
             value={text}
             autoFocus={autoFocus}
-            onChangeText={(next) => {
-              if (/[\s,;]$/.test(next)) commit(next);
-              else setText(next);
-            }}
+            onChangeText={type}
             onSubmitEditing={() => commit(text)}
             onBlur={() => {
               setFocused(false);
@@ -128,11 +175,16 @@ export function RecipientField({
             returnKeyType="next"
             submitBehavior="submit"
             accessibilityLabel={`${label} recipients`}
-            style={[styles.input, { color: theme.text }]}
+            style={[styles.input, !focused && value.length + groups.length > 0 && styles.inputAtRest, { color: theme.text }]}
           />
         </View>
         {trailing}
       </Pressable>
+      {rejected ? (
+        <ThemedText type="caption" themeColor="danger" accessibilityLiveRegion="polite" style={styles.rejected}>
+          “{rejected}” is not an email address.
+        </ThemedText>
+      ) : null}
       {focused && matches.length > 0 ? (
         <View style={[styles.suggestions, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
           {matches.map((m) => (
@@ -167,11 +219,11 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingVertical: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 48,
+    minHeight: 52,
   },
   label: {
     width: 44,
-    paddingTop: 10,
+    paddingTop: 6,
   },
   tokens: {
     flex: 1,
@@ -179,7 +231,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.one,
-    minHeight: 32,
+    minHeight: 36,
   },
   input: {
     flexGrow: 1,
@@ -187,6 +239,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: 15,
     paddingVertical: 8,
+  },
+  // Not being typed in: sits beside the last token instead of on an empty line.
+  inputAtRest: {
+    minWidth: 24,
+    width: 24,
+  },
+  rejected: {
+    paddingTop: Spacing.one,
   },
   suggestions: {
     borderWidth: StyleSheet.hairlineWidth,

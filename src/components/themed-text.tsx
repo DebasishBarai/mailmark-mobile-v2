@@ -14,6 +14,7 @@ export type TextVariant =
   | 'small'
   | 'smallStrong'
   | 'caption'
+  | 'captionStrong'
   | 'label'
   | 'mono'
   | 'monoSmall';
@@ -93,8 +94,13 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontFamily: Fonts.sans,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  captionStrong: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12,
+    lineHeight: 16,
   },
   label: {
     fontFamily: Fonts.sansBold,
@@ -110,7 +116,7 @@ const styles = StyleSheet.create({
   },
   monoSmall: {
     fontFamily: Fonts.mono,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
   },
 });

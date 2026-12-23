@@ -1,9 +1,10 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useAction } from 'convex/react';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useNavigation, type Href } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useRef, useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
@@ -14,6 +15,7 @@ import { schedulePresets } from '@/features/compose/schedule';
 import { ADDRESS_WHY, BusinessAddressForm } from '@/features/domains/business-address';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -26,13 +28,17 @@ import { rememberCampaignMessage } from '../send-again';
 import { useCampaignDraft } from './draft';
 import { findUnfilledPlaceholders } from './placeholders';
 import { newBatchId, sendCampaign, type SendProgress } from './send-campaign';
+import { StepHeader } from './step-header';
 
 type Phase = { kind: 'review' } | { kind: 'sending'; progress: SendProgress; scheduledAt?: number } | { kind: 'done'; progress: SendProgress; batchId: string; scheduledAt?: number; error?: string };
+
+/** While sending, and after, the only ways out are the buttons on the screen: no back, no swipe, no Cancel. */
+const NO_EXIT = { headerBackVisible: false, gestureEnabled: false, headerLeft: () => null, headerRight: () => null } as const;
 
 export function ReviewScreen() {
   const theme = useTheme();
   const sheet = useActionSheet();
-  const { draft } = useCampaignDraft();
+  const { draft, reset } = useCampaignDraft();
   const { mailboxes } = useWorkspace();
   const mailbox = mailboxes.data?.find((m) => m._id === draft.mailboxId);
   const sendEmail = useAction(api.ses.sendEmail);
@@ -79,6 +85,8 @@ export function ReviewScreen() {
       });
       haptic(progress.failed.length ? 'warning' : 'success');
       setPhase({ kind: 'done', progress, batchId, scheduledAt });
+      // Sent: nothing left to lose by closing, and nothing to send twice.
+      if (progress.done > progress.failed.length) reset();
     } catch (err) {
       haptic('error');
       setPhase((p) => ({
@@ -111,20 +119,18 @@ export function ReviewScreen() {
     });
 
   if (phase.kind === 'sending') return <Sending phase={phase} onCancel={() => (cancelled.current = true)} />;
-  if (phase.kind === 'done') return <Done phase={phase} />;
+  if (phase.kind === 'done') return <Done phase={phase} onRetry={() => setPhase({ kind: 'review' })} />;
 
   return (
     <View style={styles.root}>
       <Stack.Screen options={{ title: 'Review' }} />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Step 4 of 4 · Check everything before it goes out
-          </ThemedText>
+          <StepHeader step={4} hint="Check everything before it goes out" />
           <Group title="Campaign">
             <ListRow title="From" value={mailbox?.fullAddress} icon="at" onPress={() => router.dismissAll()} />
             <ListRow title="Recipients" value={draft.recipients.length.toLocaleString()} icon="team" onPress={() => router.dismissAll()} />
-            <ListRow title="Subject" subtitle={draft.subject} icon="mail" onPress={() => router.back()} />
+            <ListRow title="Subject" subtitle={draft.subject} icon="mail" onPress={() => router.dismissTo('/campaign-new/content')} />
             <ListRow
               title="Personalisation"
               value={fieldsUsed.length ? plural(fieldsUsed.length, 'field') : 'None'}
@@ -195,9 +201,14 @@ export function ReviewScreen() {
 function Sending({ phase, onCancel }: { phase: Extract<Phase, { kind: 'sending' }>; onCancel: () => void }) {
   useKeepAwake();
   const { progress } = phase;
+  // Android's back button would return to an editable Review step while messages
+  // are still going out, one tap from sending them all again.
+  usePreventRemove(true, () => {
+    Alert.alert('Still sending', 'Wait for this to finish, or use Stop sending first.', [{ text: 'OK' }]);
+  });
   return (
     <View style={[styles.root, styles.center]}>
-      <Stack.Screen options={{ title: phase.scheduledAt ? 'Scheduling' : 'Sending', headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen options={{ title: phase.scheduledAt ? 'Scheduling' : 'Sending', ...NO_EXIT }} />
       <ThemedText type="title">{phase.scheduledAt ? 'Scheduling…' : 'Sending…'}</ThemedText>
       <ThemedText type="body" themeColor="textSecondary">
         {progress.done.toLocaleString()} of {progress.total.toLocaleString()}
@@ -218,21 +229,32 @@ function Sending({ phase, onCancel }: { phase: Extract<Phase, { kind: 'sending' 
   );
 }
 
-function Done({ phase }: { phase: Extract<Phase, { kind: 'done' }> }) {
+function Done({ phase, onRetry }: { phase: Extract<Phase, { kind: 'done' }>; onRetry: () => void }) {
   const theme = useTheme();
+  const navigation = useNavigation();
   const { progress } = phase;
   const ok = progress.done - progress.failed.length;
+  const leaving = useRef(false);
+  const exit = (then?: Href) => {
+    leaving.current = true;
+    exitModalStack(then);
+  };
+  // Back closes the flow rather than stepping into a campaign already sent.
+  usePreventRemove(ok > 0, ({ data }) => {
+    if (leaving.current) navigation.dispatch(data.action);
+    else exit();
+  });
   return (
     <ScrollView contentContainerStyle={[styles.scroll, styles.doneScroll]}>
-      <Stack.Screen options={{ title: 'Done', headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen options={{ title: 'Done', ...NO_EXIT }} />
       <View style={[styles.inner, styles.doneInner]}>
         <View style={[styles.doneIcon, { backgroundColor: ok > 0 ? theme.successSoft : theme.dangerSoft }]}>
           <Icon name={ok > 0 ? 'checkCircle' : 'warning'} size={32} color={ok > 0 ? theme.success : theme.danger} />
         </View>
         <ThemedText type="title" style={styles.centerText}>
-          {phase.scheduledAt ? `${plural(ok, 'message')} scheduled` : `${plural(ok, 'message')} sent`}
+          {ok === 0 ? 'Nothing was sent' : phase.scheduledAt ? `${plural(ok, 'message')} scheduled` : `${plural(ok, 'message')} sent`}
         </ThemedText>
-        {phase.scheduledAt ? (
+        {phase.scheduledAt && ok > 0 ? (
           <ThemedText type="body" themeColor="textSecondary" style={styles.centerText}>
             Going out {fullDate(phase.scheduledAt)}
           </ThemedText>
@@ -259,10 +281,12 @@ function Done({ phase }: { phase: Extract<Phase, { kind: 'done' }> }) {
             title="View campaign"
             icon="analytics"
             fullWidth
-            onPress={() => exitModalStack(`/campaign/${encodeURIComponent(phase.batchId)}`)}
+            onPress={() => exit(`/campaign/${encodeURIComponent(phase.batchId)}`)}
           />
-        ) : null}
-        <Button title="Done" variant="secondary" fullWidth onPress={() => exitModalStack()} />
+        ) : (
+          <Button title="Back to review" fullWidth onPress={onRetry} />
+        )}
+        <Button title={ok > 0 ? 'Done' : 'Close'} variant="secondary" fullWidth onPress={() => exit()} />
       </View>
     </ScrollView>
   );

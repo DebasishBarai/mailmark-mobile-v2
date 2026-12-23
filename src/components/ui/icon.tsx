@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
@@ -67,6 +68,7 @@ export const Icons = {
   forward: { ios: 'arrowshape.turn.up.right', android: 'forward', web: 'forward' },
   markUnread: { ios: 'envelope.badge', android: 'mark_email_unread', web: 'mark_email_unread' },
   markRead: { ios: 'envelope.open', android: 'mark_email_read', web: 'mark_email_read' },
+  important: { ios: 'exclamationmark.circle', android: 'priority_high', web: 'priority_high' },
   more: { ios: 'ellipsis.circle', android: 'more_horiz', web: 'more_horiz' },
   filter: { ios: 'line.3.horizontal.decrease.circle', android: 'filter_list', web: 'filter_list' },
   share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
@@ -120,6 +122,23 @@ export type IconProps = {
   color?: ColorValue;
 };
 
+/**
+ * Material Symbols ships as an outlined font, so its "star" and "star_outline"
+ * look the same and a starred message would not look starred. SF Symbols has a
+ * filled star; elsewhere it is drawn here.
+ */
+const FILLED: Partial<Record<IconName, string>> = {
+  star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
+};
+
 export function Icon({ name, size = 20, color }: IconProps) {
+  const filled = process.env.EXPO_OS === 'ios' ? undefined : FILLED[name];
+  if (filled) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d={filled} fill={color} />
+      </Svg>
+    );
+  }
   return <SymbolView name={Icons[name]} size={size} tintColor={color} resizeMode="scaleAspectFit" />;
 }

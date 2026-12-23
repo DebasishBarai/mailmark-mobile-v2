@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from './icon';
+import { Toggle } from './toggle';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { haptic } from '@/lib/haptics';
 
 export type ListRowProps = {
   title: string;
@@ -26,6 +26,8 @@ export type ListRowProps = {
   disabled?: boolean;
   /** Renders a native switch on the right. */
   toggle?: { value: boolean; onChange: (value: boolean) => void; disabled?: boolean };
+  /** Defaults to one line, or three beside a switch, where the title is the whole explanation. */
+  titleLines?: number;
   subtitleLines?: number;
   monoSubtitle?: boolean;
   accessibilityHint?: string;
@@ -46,6 +48,7 @@ export function ListRow({
   destructive,
   disabled,
   toggle,
+  titleLines = toggle ? 3 : 1,
   subtitleLines = 2,
   monoSubtitle,
   accessibilityHint,
@@ -66,7 +69,7 @@ export function ListRow({
         )
       ) : null}
       <View style={styles.text}>
-        <ThemedText type="body" themeColor={destructive ? 'danger' : 'text'} numberOfLines={1}>
+        <ThemedText type="body" themeColor={destructive ? 'danger' : 'text'} numberOfLines={titleLines}>
           {title}
         </ThemedText>
         {subtitle ? (
@@ -83,19 +86,9 @@ export function ListRow({
           {value}
         </ThemedText>
       ) : null}
-      {right}
+      {right ? <View style={styles.right}>{right}</View> : null}
       {toggle ? (
-        <Switch
-          value={toggle.value}
-          disabled={toggle.disabled || disabled}
-          onValueChange={(next) => {
-            haptic('selection');
-            toggle.onChange(next);
-          }}
-          trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
-          thumbColor="#ffffff"
-          accessibilityLabel={title}
-        />
+        <Toggle value={toggle.value} disabled={toggle.disabled || disabled} onChange={toggle.onChange} label={title} hint={subtitle} />
       ) : null}
       {(showChevron ?? !!onPress) && onPress && !toggle ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}
     </>
@@ -109,6 +102,11 @@ export function ListRow({
     <Pressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
+      // A pressable row is one element to a screen reader, which hides the
+      // switch inside it, so the row offers the switch as an action.
+      accessibilityState={toggle ? { checked: toggle.value, disabled } : { disabled }}
+      accessibilityActions={toggle ? [{ name: 'toggle', label: toggle.value ? 'Turn off' : 'Turn on' }] : undefined}
+      onAccessibilityAction={toggle ? () => toggle.onChange(!toggle.value) : undefined}
       disabled={disabled}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -145,6 +143,11 @@ const styles = StyleSheet.create({
   },
   value: {
     maxWidth: '45%',
+  },
+  // Centres badges, which otherwise align themselves to the top of the row.
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   disabled: {
     opacity: 0.5,

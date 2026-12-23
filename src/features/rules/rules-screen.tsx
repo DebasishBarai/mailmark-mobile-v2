@@ -1,14 +1,15 @@
 import { useMutation } from 'convex/react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useActionSheet, type SheetOption } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, EmptyState, ErrorState, Group, ListRow, LoadingState } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Group, HeaderButton, ListRow, LoadingState } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -111,11 +112,7 @@ export function RulesScreen() {
       options={{
         title: 'Inbox rules',
         headerRight: () => (
-          <Pressable onPress={() => openEditor()} hitSlop={10} accessibilityRole="button" accessibilityLabel="New rule">
-            <ThemedText type="bodyStrong" themeColor="accent">
-              New
-            </ThemedText>
-          </Pressable>
+          <HeaderButton title="New" label="New rule" strong onPress={() => openEditor()} />
         ),
       }}
     />
@@ -152,7 +149,6 @@ export function RulesScreen() {
                 toggle={{
                   value: rule.enabled,
                   onChange: (enabled) => {
-                    haptic('selection');
                     void updateRule({ ruleId: rule._id, enabled }).catch((err) => toast.show({ message: errorMessage(err), tone: 'error' }));
                   },
                 }}

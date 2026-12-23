@@ -26,8 +26,9 @@ export default function AppLayoutWeb() {
           headerShown: false,
           tabBarActiveTintColor: theme.accent,
           tabBarInactiveTintColor: theme.textSecondary,
-          tabBarStyle: { backgroundColor: theme.background, borderTopColor: theme.border },
-          tabBarLabelStyle: { fontFamily: Fonts.sansMedium },
+          // The default 49pt bar cuts the descenders off its labels in this typeface.
+          tabBarStyle: { backgroundColor: theme.background, borderTopColor: theme.border, height: 58 },
+          tabBarLabelStyle: { fontFamily: Fonts.sansMedium, lineHeight: 14 },
           sceneStyle: { backgroundColor: theme.background },
         }}>
         <Tabs.Screen

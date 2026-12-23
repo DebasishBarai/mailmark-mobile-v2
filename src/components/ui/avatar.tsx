@@ -50,7 +50,7 @@ export function Avatar({ name, size = 40, imageUrl }: { name: string; size?: num
           borderColor: theme.border,
         },
       ]}>
-      <ThemedText type="smallStrong" color="#fbf9f4" style={{ fontSize: size * 0.36 }}>
+      <ThemedText type="smallStrong" color="#fbf9f4" style={{ fontSize: size * 0.36, lineHeight: size * 0.48 }}>
         {initialsOf(name)}
       </ThemedText>
     </View>

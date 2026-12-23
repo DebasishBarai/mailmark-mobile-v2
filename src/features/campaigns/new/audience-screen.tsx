@@ -1,7 +1,7 @@
 import { useAction, useMutation } from 'convex/react';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
@@ -12,6 +12,7 @@ import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { pickContactsText, pickCsvText } from '@/features/compose/pick-attachments';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -25,6 +26,7 @@ import { mergeRecipients, useCampaignDraft, type MergeRecipient } from './draft'
 import { fetchSheet, interpretCsv } from './import';
 import { groupToRecipients, MAX_SAVED, nameColumns, recipientsToContacts } from './saved-list';
 import { StepFooter } from './step-footer';
+import { StepHeader } from './step-header';
 import { isVCard, parseVCards } from './vcard';
 
 type Mode = null | 'paste' | 'sheet';
@@ -187,11 +189,6 @@ export function AudienceScreen() {
     };
     if (!existing) return void save();
     const message = `You already have a list called "${existing.name}". Replace it with these ${plural(draft.recipients.length, 'recipient')}?`;
-    // Alert does nothing on the web build.
-    if (process.env.EXPO_OS === 'web') {
-      if (window.confirm(message)) void save();
-      return;
-    }
     Alert.alert('Replace this list?', message, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Replace', style: 'destructive', onPress: () => void save() },
@@ -224,6 +221,19 @@ export function AudienceScreen() {
     setVerdicts({ ...verdicts, invalid: [] });
   };
 
+  // An imported list can be long to rebuild, so clearing it can be undone.
+  const clear = () => {
+    const { recipients, columns, sourceLabel, notice } = draft;
+    update({ recipients: [], columns: [], sourceLabel: null, notice: null });
+    setVerdicts(null);
+    setSaveName(null);
+    toast.show({
+      message: `${plural(recipients.length, 'recipient')} removed`,
+      icon: 'trash',
+      action: { label: 'Undo', onPress: () => update({ recipients, columns, sourceLabel, notice }) },
+    });
+  };
+
   const chooseMailbox = () =>
     sheet.show({
       title: 'Send from',
@@ -239,9 +249,7 @@ export function AudienceScreen() {
       <Stack.Screen options={{ title: 'Audience' }} />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Step 1 of 4 · Who receives this campaign
-          </ThemedText>
+          <StepHeader step={1} hint="Who receives this campaign" />
 
           {draft.notice ? (
             <Card style={{ backgroundColor: theme.infoSoft, borderColor: theme.infoSoft }}>
@@ -301,11 +309,7 @@ export function AudienceScreen() {
                   title="Clear"
                   variant="ghost"
                   size="sm"
-                  onPress={() => {
-                    update({ recipients: [], columns: [], sourceLabel: null, notice: null });
-                    setVerdicts(null);
-                    setSaveName(null);
-                  }}
+                  onPress={clear}
                 />
               </View>
               {draft.sourceLabel ? (

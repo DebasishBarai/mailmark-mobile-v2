@@ -1,14 +1,16 @@
 import { useMutation } from 'convex/react';
 import { Stack, router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, ErrorState, Icon, LoadingState, Segmented, SwipeRow } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { EmailBodyView } from '@/features/mail/email-body-view';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLivePaginated } from '@/lib/convex/hooks';
@@ -53,6 +55,7 @@ export function SequenceScreen({ id }: { id: string }) {
 function SequenceDetail({ sequence }: { sequence: Sequence }) {
   const theme = useTheme();
   const toast = useToast();
+  const sheet = useActionSheet();
   const pause = useMutation(api.sequences.pause);
   const resume = useMutation(api.sequences.resume);
   const cancel = useMutation(api.sequences.cancel);
@@ -204,7 +207,17 @@ function SequenceDetail({ sequence }: { sequence: Sequence }) {
       renderItem={({ item }) => {
         const meta = ENROLLMENT_META[item.status];
         const row = (
-          <View style={[styles.row, { backgroundColor: theme.background }]}>
+          <Pressable
+            accessibilityRole={item.status === 'active' ? 'button' : undefined}
+            accessibilityLabel={`${item.contactEmail}. ${meta.label}`}
+            disabled={item.status !== 'active'}
+            onPress={() =>
+              sheet.show({
+                title: item.contactEmail,
+                options: [{ label: 'Stop follow-ups', icon: 'stop', destructive: true, onPress: () => stopOne(item) }],
+              })
+            }
+            style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.backgroundSelected : theme.background }]}>
             <View style={styles.flex}>
               <ThemedText type="body" numberOfLines={1}>
                 {item.contactEmail}
@@ -214,7 +227,7 @@ function SequenceDetail({ sequence }: { sequence: Sequence }) {
               </ThemedText>
             </View>
             <Badge label={meta.label} tone={meta.tone} />
-          </View>
+          </Pressable>
         );
         return item.status === 'active' ? (
           <SwipeRow trailing={[{ label: 'Stop', icon: 'stop', color: theme.danger, onPress: () => stopOne(item) }]}>{row}</SwipeRow>

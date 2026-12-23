@@ -9,14 +9,9 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/convex/api';
 import { useLiveQuery } from '@/lib/convex/hooks';
-import type { Domain } from '@/lib/convex/types';
 
+import { dnsProgress, dnsRecords } from './dns';
 import { removalHint } from './removal-notice';
-
-export function domainProgress(d: Domain) {
-  const checks = [d.dkimVerified, d.mxVerified, d.spfVerified, d.dmarcVerified, d.mailFromMxVerified ?? false];
-  return { done: checks.filter(Boolean).length, total: checks.length };
-}
 
 export function DomainsScreen() {
   const theme = useTheme();
@@ -57,7 +52,8 @@ export function DomainsScreen() {
                 : undefined
             }>
             {domains.data.map((d) => {
-              const p = domainProgress(d);
+              // The region only decides record values, not which are in place.
+              const p = dnsProgress(dnsRecords({ ...d, region: '' }));
               const count = (mailboxes.data ?? []).filter((m) => m.domainId === d._id).length;
               // Unverified domains are removed by the nightly cleanup after 7
               // days, so say when on a second line, and turn the badge red
@@ -67,7 +63,7 @@ export function DomainsScreen() {
                 <ListRow
                   key={d._id}
                   title={d.domain}
-                  subtitle={`${count} mailbox${count === 1 ? '' : 'es'}${hint ? ` · ${p.done}/${p.total} DNS records found\n${hint.text}` : ''}`}
+                  subtitle={`${count} mailbox${count === 1 ? '' : 'es'}${hint ? ` · ${p.done} of ${p.total} DNS records found\n${hint.text}` : ''}`}
                   subtitleLines={4}
                   icon="domain"
                   right={

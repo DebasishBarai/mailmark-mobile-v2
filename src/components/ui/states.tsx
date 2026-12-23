@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
@@ -55,9 +56,10 @@ export type EmptyStateProps = {
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  actionBusy?: boolean;
 };
 
-export function EmptyState({ icon, title, description, actionLabel, onAction }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, actionLabel, onAction, actionBusy }: EmptyStateProps) {
   const theme = useTheme();
   return (
     <View style={styles.center}>
@@ -72,7 +74,7 @@ export function EmptyState({ icon, title, description, actionLabel, onAction }: 
           {description}
         </ThemedText>
       ) : null}
-      {actionLabel && onAction ? <Button title={actionLabel} size="sm" onPress={onAction} /> : null}
+      {actionLabel && onAction ? <Button title={actionLabel} onPress={onAction} loading={actionBusy} style={styles.emptyAction} /> : null}
     </View>
   );
 }
@@ -80,9 +82,11 @@ export function EmptyState({ icon, title, description, actionLabel, onAction }: 
 /** A pulsing placeholder block. */
 export function Skeleton({ width, height = 12, style }: { width?: ViewStyle['width']; height?: number; style?: ViewStyle }) {
   const theme = useTheme();
-  const [opacity] = useState(() => new Animated.Value(0.45));
+  const still = useReducedMotion();
+  const [opacity] = useState(() => new Animated.Value(still ? 0.7 : 0.45));
 
   useEffect(() => {
+    if (still) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
@@ -91,7 +95,7 @@ export function Skeleton({ width, height = 12, style }: { width?: ViewStyle['wid
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, still]);
 
   return (
     <Animated.View
@@ -145,6 +149,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.one,
+  },
+  emptyAction: {
+    marginTop: Spacing.two,
   },
   skeletonList: {
     paddingTop: Spacing.two,

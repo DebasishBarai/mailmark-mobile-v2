@@ -40,7 +40,7 @@ export function ContactsScreen() {
           {usage.data.usage.contacts.toLocaleString()} contacts learned from mail you received
         </ThemedText>
       ) : null}
-      <SearchField value={search} onChangeText={setSearch} placeholder="Search loaded addresses" />
+      <SearchField value={search} onChangeText={setSearch} placeholder="Search names and addresses" />
     </View>
   );
 
@@ -64,6 +64,7 @@ function ContactList({ header, search, refreshing, onRefresh }: ListProps) {
       header={header}
       refreshing={refreshing}
       onRefresh={onRefresh}
+      searching={!!term}
       empty={{ icon: 'team', title: term ? 'No matches' : 'No contacts yet', description: term ? undefined : 'Names are learned from people who email your mailboxes.' }}
       renderItem={(c) => (
         <ListRow
@@ -89,6 +90,7 @@ function RecipientList({ header, search, refreshing, onRefresh }: ListProps) {
       header={header}
       refreshing={refreshing}
       onRefresh={onRefresh}
+      searching={!!term}
       empty={{ icon: 'send', title: term ? 'No matches' : 'No recipients yet', description: term ? undefined : 'Everyone you send to appears here.' }}
       renderItem={(r) => (
         <ListRow title={r.email} subtitle={`First sent ${shortDate(r.firstSeenAt)}`} icon="at" onPress={() => router.push({ pathname: '/compose', params: { to: r.email } })} />

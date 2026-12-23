@@ -10,6 +10,7 @@ import { plural } from '@/lib/format';
 
 import { useCampaignDraft, type FollowUpStep } from './draft';
 import { StepFooter } from './step-footer';
+import { StepHeader } from './step-header';
 
 /**
  * Follow-ups become a Mailmark sequence (sequenceActions
@@ -39,9 +40,7 @@ export function FollowUpsScreen() {
       <Stack.Screen options={{ title: 'Follow-ups' }} />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Step 3 of 4 · Optional. Follow-ups stop automatically for anyone who replies.
-          </ThemedText>
+          <StepHeader step={3} hint="Optional. Follow-ups stop for anyone who replies." />
 
           {draft.followUps.map((f, i) => (
             <Card key={i} style={styles.card}>

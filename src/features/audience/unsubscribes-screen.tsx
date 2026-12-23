@@ -1,6 +1,6 @@
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
@@ -9,6 +9,7 @@ import { Badge, Button, Field, ListRow, Stat, SwipeRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLivePaginated, useLiveQuery, useRefreshKey } from '@/lib/convex/hooks';
@@ -94,7 +95,7 @@ function Body({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () =>
       renderItem={(u) => (
         <SwipeRow trailing={[{ label: 'Remove', icon: 'trash', color: theme.danger, onPress: () => resubscribe(u) }]}>
           <View style={{ backgroundColor: theme.background }}>
-            <ListRow title={u.email} subtitle={`${u.domainName} · ${listDate(u.unsubscribedAt)}`} right={<Badge label={SOURCE[u.source] ?? u.source} />} onLongPress={() => resubscribe(u)} />
+            <ListRow title={u.email} subtitle={`${u.domainName} · ${listDate(u.unsubscribedAt)}`} right={<Badge label={SOURCE[u.source] ?? u.source} />} accessibilityHint="Shows actions" showChevron={false} onPress={() => sheet.show({ title: u.email, options: [{ label: 'Remove unsubscribe', icon: 'trash', destructive: true, onPress: () => resubscribe(u) }] })} />
           </View>
         </SwipeRow>
       )}

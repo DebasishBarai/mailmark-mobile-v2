@@ -1,19 +1,14 @@
 import { useRef } from 'react';
-import { Alert, Platform } from 'react-native';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
 import type { IconName } from '@/components/ui';
+import { Alert } from '@/lib/alert';
 import { FORMAT_LABELS, restoredBody, switchFormat, type ComposeFormat, type FormatSwitch } from '@/lib/email/format';
 
 const ORDER: ComposeFormat[] = ['rich', 'plain', 'markdown', 'html'];
 const ICONS: Record<ComposeFormat, IconName> = { rich: 'font', plain: 'file', markdown: 'merge', html: 'code' };
 
 function confirm(title: string, message: string, onConfirm: () => void) {
-  // Alert has no web implementation, so the browser's own dialog stands in.
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
   Alert.alert(title, message, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Switch', style: 'destructive', onPress: onConfirm },

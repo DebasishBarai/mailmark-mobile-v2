@@ -1,18 +1,20 @@
 import { useMutation } from 'convex/react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Field, Group, Icon, ListRow, LoadingState } from '@/components/ui';
+import { Button, Field, Group, HeaderButton, Icon, ListRow, LoadingState } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { RecipientField } from '@/features/compose/recipient-field';
 import { pickCsvText } from '@/features/compose/pick-attachments';
 import { fetchSheet } from '@/features/campaigns/new/import';
 import { useWorkspace } from '@/features/workspace/workspace';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -42,6 +44,10 @@ function GroupEditor({ mailboxId, existing }: { mailboxId: string; existing?: Se
   const [mailboxIds, setMailboxIds] = useState<string[]>(existing?.mailboxIds ?? [mailboxId]);
   const [sheetUrl, setSheetUrl] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const values = JSON.stringify([name, emails, mailboxIds]);
+  const [saved] = useState(values);
+  const leaving = useDiscardGuard(values !== saved);
 
   const current = mailboxes.data?.find((m) => m._id === mailboxId);
   const sameDomain = (mailboxes.data ?? []).filter((m) => m.domainId === current?.domainId);
@@ -84,6 +90,7 @@ function GroupEditor({ mailboxId, existing }: { mailboxId: string; existing?: Se
         await create({ mailboxId: mailboxId as Id<'mailboxes'>, name: name.trim(), emails });
       }
       haptic('success');
+      leaving();
       router.back();
     } catch (err) {
       toast.show({ message: errorMessage(err), tone: 'error' });
@@ -102,6 +109,7 @@ function GroupEditor({ mailboxId, existing }: { mailboxId: string; existing?: Se
         onPress: async () => {
           try {
             await remove({ id: existing._id });
+            leaving();
             router.back();
           } catch (err) {
             toast.show({ message: errorMessage(err), tone: 'error' });
@@ -115,13 +123,7 @@ function GroupEditor({ mailboxId, existing }: { mailboxId: string; existing?: Se
       <Stack.Screen
         options={{
           title: existing ? 'Edit group' : 'New group',
-          headerRight: () => (
-            <Pressable onPress={save} disabled={busy || !name.trim() || emails.length === 0} hitSlop={10} accessibilityRole="button">
-              <ThemedText type="bodyStrong" themeColor={!name.trim() || emails.length === 0 ? 'textMuted' : 'accent'}>
-                Save
-              </ThemedText>
-            </Pressable>
-          ),
+          headerRight: () => <HeaderButton title="Save" strong disabled={busy || !name.trim() || emails.length === 0} onPress={save} />,
         }}
       />
       <View style={styles.inner}>

@@ -27,7 +27,7 @@ export function Group({ title, footer, children, accessory }: GroupProps) {
       {title || accessory ? (
         <View style={styles.header}>
           {title ? (
-            <ThemedText type="label" themeColor="textSecondary" style={styles.headerText}>
+            <ThemedText type="label" themeColor="textSecondary" accessibilityRole="header" style={styles.headerText}>
               {title}
             </ThemedText>
           ) : (

@@ -20,7 +20,7 @@ export function Stat({ value, label, tone = 'default' }: StatProps) {
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.7}
-        themeColor={tone === 'accent' ? 'accent' : 'text'}>
+        themeColor={tone === 'accent' ? 'accentInk' : 'text'}>
         {value}
       </ThemedText>
       <ThemedText type="caption" themeColor="textSecondary">

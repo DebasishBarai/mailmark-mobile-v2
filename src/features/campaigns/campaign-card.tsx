@@ -81,7 +81,7 @@ export const CampaignCard = memo(function CampaignCard({
 function Metric({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <View style={styles.metric}>
-      <ThemedText type="bodyStrong" themeColor={accent ? 'accent' : 'text'}>
+      <ThemedText type="bodyStrong" themeColor={accent ? 'accentInk' : 'text'}>
         {value}
       </ThemedText>
       <ThemedText type="caption" themeColor="textMuted">

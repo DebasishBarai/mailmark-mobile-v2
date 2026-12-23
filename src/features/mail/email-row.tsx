@@ -56,7 +56,7 @@ export const EmailRow = memo(function EmailRow({ email, names, onPress, onLongPr
           </ThemedText>
           {email.starred ? <Icon name="star" size={12} color={theme.warning} /> : null}
           {email.hasAttachments ? <Icon name="attach" size={12} color={theme.textMuted} /> : null}
-          <ThemedText type="caption" themeColor={unread ? 'accent' : 'textMuted'}>
+          <ThemedText type="caption" themeColor={unread ? 'accentInk' : 'textMuted'}>
             {when}
           </ThemedText>
         </View>

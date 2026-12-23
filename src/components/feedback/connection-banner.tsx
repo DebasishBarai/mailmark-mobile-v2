@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { Overlay } from './overlay';
+
 /** How long the socket must be down before saying so, to ride out blips. */
 const GRACE_MS = 2500;
 
@@ -35,16 +37,18 @@ export function ConnectionBanner() {
   if (!down || !graceOver) return null;
 
   return (
-    <View pointerEvents="none" style={[styles.host, { top: insets.top + Spacing.one }]}>
-      <View
-        accessibilityLiveRegion="polite"
-        style={[styles.banner, { backgroundColor: theme.text }]}>
-        <Icon name="wifiOff" size={14} color={theme.background} />
-        <ThemedText type="smallStrong" color={theme.background}>
-          Offline · changes will sync when you reconnect
-        </ThemedText>
+    <Overlay>
+      <View pointerEvents="none" style={[styles.host, { top: insets.top + Spacing.one }]}>
+        <View
+          accessibilityLiveRegion="polite"
+          style={[styles.banner, { backgroundColor: theme.text }]}>
+          <Icon name="wifiOff" size={14} color={theme.background} />
+          <ThemedText type="smallStrong" color={theme.background}>
+            Offline · changes will sync when you reconnect
+          </ThemedText>
+        </View>
       </View>
-    </View>
+    </Overlay>
   );
 }
 

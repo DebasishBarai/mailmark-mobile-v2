@@ -1,11 +1,13 @@
 import { useUser } from '@clerk/expo';
+import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, Badge, Group, ListRow, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { Alert } from '@/lib/alert';
 import { WebLinks } from '@/lib/config';
 import { shortDate } from '@/lib/format';
 
@@ -31,7 +33,7 @@ export function AccountScreen() {
 
       {user?.sendingSuspended ? (
         <Group title="Sending suspended" footer={user.suspendedReason ?? 'Contact support to restore sending.'}>
-          <ListRow title="Contact support" icon="help" onPress={() => WebBrowser.openBrowserAsync(`${WebLinks.docs}/troubleshooting`)} />
+          <ListRow title="Contact support" icon="help" onPress={() => router.push('/support')} />
         </Group>
       ) : null}
 

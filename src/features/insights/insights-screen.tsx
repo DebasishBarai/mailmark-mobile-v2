@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/charts/bar-chart';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, ErrorState, Group, Icon, ListRow, ProgressBar, Screen, Skeleton, type IconName } from '@/components/ui';
+import { Badge, Card, EmptyState, ErrorState, Group, Icon, ListRow, Screen, Skeleton, type IconName } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { planName } from '@/features/billing/plans';
+import { UsageRow } from '@/features/billing/usage-row';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/convex/api';
 import { useLiveQuery, useRefreshKey } from '@/lib/convex/hooks';
@@ -31,14 +32,31 @@ function InsightsBody({ onRetry }: { onRetry: () => void }) {
 
   if (stats.status === 'error') return <ErrorState error={stats.error} onRetry={onRetry} />;
 
+  // Waits for every section, so none of them shows its "nothing yet" line first.
+  if ([stats, usage, health, unsubs, warmup].some((q) => q.status === 'loading')) return <InsightsSkeleton />;
+
   const s = stats.data;
+  // Six zero tiles and two flat charts say nothing about a new account.
+  const quiet = !s || (s.totalSent === 0 && s.totalInbox === 0 && s.dailyVolume.every((d) => d.sent + d.received === 0));
   const activeWarmups = (warmup.data ?? []).filter((w) => w.status === 'active').length;
 
   return (
     <>
-      {s ? <Headline stats={s} /> : <Skeleton height={120} />}
+      {quiet ? (
+        <Card>
+          <EmptyState
+            icon="analytics"
+            title="Nothing to measure yet"
+            description="Once mail goes out, this shows how much was delivered and opened, day by day."
+            actionLabel="Write a message"
+            onAction={() => router.push('/compose')}
+          />
+        </Card>
+      ) : (
+        <Headline stats={s} />
+      )}
 
-      {s ? (
+      {!quiet ? (
         <View style={styles.grid}>
           <Tile icon="send" label="Sent" value={compact(s.totalSent)} />
           <Tile icon="check" label="Delivered" value={percent(s.delivered, s.totalSent)} sub={compact(s.delivered)} tone={theme.success} />
@@ -49,7 +67,7 @@ function InsightsBody({ onRetry }: { onRetry: () => void }) {
         </View>
       ) : null}
 
-      {s ? (
+      {!quiet ? (
         <Card style={styles.chartCard}>
           <ThemedText type="label" themeColor="textSecondary">
             Sent per day
@@ -61,7 +79,7 @@ function InsightsBody({ onRetry }: { onRetry: () => void }) {
           />
         </Card>
       ) : null}
-      {s ? (
+      {!quiet ? (
         <Card style={styles.chartCard}>
           <ThemedText type="label" themeColor="textSecondary">
             Received per day
@@ -119,6 +137,22 @@ function InsightsBody({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** Shaped like the page it stands in for, so nothing jumps when the figures land. */
+function InsightsSkeleton() {
+  return (
+    <View accessibilityLabel="Loading" style={styles.skeleton}>
+      <Skeleton height={116} style={{ borderRadius: Radius.lg }} />
+      <View style={styles.grid}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} height={84} style={{ flexBasis: '31%', flexGrow: 1, borderRadius: Radius.md }} />
+        ))}
+      </View>
+      <Skeleton height={240} style={{ borderRadius: Radius.lg }} />
+      <Skeleton height={240} style={{ borderRadius: Radius.lg }} />
+    </View>
+  );
+}
+
 function Headline({ stats }: { stats: EmailStats }) {
   const theme = useTheme();
   const last7 = stats.dailyVolume.slice(-7).reduce((a, d) => a + d.sent, 0);
@@ -136,7 +170,7 @@ function Headline({ stats }: { stats: EmailStats }) {
         </ThemedText>
       </View>
       <ThemedText type="small" themeColor="textSecondary">
-        {change === null ? 'No sends in the week before.' : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs the previous 7 days`} · {stats.deliveryRate}% delivered · {stats.openRate}% opened overall
+        {change === null ? 'Nothing sent the week before' : change === 0 ? 'Level with the previous 7 days' : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)}% on the previous 7 days`}
       </ThemedText>
     </View>
   );
@@ -162,25 +196,10 @@ function Tile({ icon, label, value, sub, tone }: { icon: IconName; label: string
   );
 }
 
-function UsageRow({ label, used, limit }: { label: string; used: number; limit: number | null }) {
-  const theme = useTheme();
-  const ratio = limit ? used / limit : 0;
-  return (
-    <View style={styles.usage}>
-      <View style={styles.usageTop}>
-        <ThemedText type="body" style={styles.flex}>
-          {label}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {used.toLocaleString()} / {limit === null ? 'Unlimited' : limit.toLocaleString()}
-        </ThemedText>
-      </View>
-      {limit !== null ? <ProgressBar value={ratio} color={ratio > 0.9 ? theme.danger : ratio > 0.75 ? theme.warning : theme.accent} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  skeleton: {
+    gap: Spacing.five,
+  },
   headline: {
     padding: Spacing.four,
     borderRadius: Radius.lg,
@@ -212,17 +231,5 @@ const styles = StyleSheet.create({
   },
   chartCard: {
     gap: Spacing.two,
-  },
-  usage: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    gap: Spacing.two,
-  },
-  usageTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  flex: {
-    flex: 1,
   },
 });

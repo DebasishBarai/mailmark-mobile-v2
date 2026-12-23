@@ -22,6 +22,7 @@ export default function MoreLayout() {
       <Stack.Screen name="api-playground" options={{ title: 'API playground' }} />
       <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+      <Stack.Screen name="mail-preferences" options={{ title: 'Reading & sending' }} />
       <Stack.Screen name="security" options={{ title: 'Security' }} />
       <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
       <Stack.Screen name="account" options={{ title: 'Account' }} />

@@ -374,9 +374,12 @@ function MailList({
             title="No matches"
             description={
               list.canLoadMore
-                ? `Nothing in the ${list.items.length} most recent messages matches "${search}". Scroll the full list to load older mail.`
+                ? `Nothing in the ${list.items.length} most recent messages matches "${search}".`
                 : `Nothing in ${folderLabel(folder, customFolders)} matches "${search}".`
             }
+            actionLabel={list.canLoadMore || list.isLoadingMore ? 'Search older mail' : undefined}
+            onAction={list.loadMore}
+            actionBusy={list.isLoadingMore}
           />
         ) : (
           <EmptyState icon={folderMeta.icon} title={`${folderMeta.label} is empty`} description={folderMeta.description} />

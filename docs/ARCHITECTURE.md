@@ -45,15 +45,15 @@ app/                    routes only; each file re-exports a screen
   (app)/(insights)/     insights
   (app)/(more)/         more, domains, domain/[id], mailboxes, mailbox-settings/[id],
                         warmup, deliverability, contacts, unsubscribes, suppressions,
-                        developer, api-playground, billing, notifications, security,
-                        appearance, account, aws-accounts, affiliate, support
+                        developer, api-playground, billing, notifications,
+                        mail-preferences, security, appearance, account, aws-accounts, affiliate, support
   compose.tsx           modal
   campaign-new/         modal stack: index (audience), content, follow-ups, review
   add-domain, new-mailbox, new-api-key, sender-group, signature   modals
   mailbox-picker.tsx    form sheet
 features/<area>/        screens, hooks and helpers per feature
 components/ui/          design-system primitives (Button, ListRow, Group, SwipeRow, states…)
-components/feedback/    action sheet, toasts, connection banner
+components/feedback/    action sheet, toasts, connection banner, overlay (above iOS modals)
 components/charts/      bar chart
 lib/convex/             typed API, data hooks, error messages
 lib/email/              address parsing, body building, quoting
@@ -181,7 +181,14 @@ and "enterprise dark" themes; Schibsted Grotesk, Fraunces, DM Mono). Screens
 use native patterns: large-title headers, grouped lists, native search bars,
 form sheets, swipe actions, long-press action sheets (system sheet on iOS),
 toasts with undo, a Material FAB on Android and a header compose button on iOS.
-Every data screen has loading skeletons, empty states, error states with retry
+Toasts, the offline banner and the app lock are drawn through `Overlay`: iOS
+presents a modal route over the app's root view, so a plain view would sit
+behind an open draft. Forms with unsaved edits use `useDiscardGuard`, which asks
+before any way out (Cancel, back, an iOS swipe down). `Alert` comes from
+`lib/alert.ts`, which also works on web. An action offered by swipe is always in
+the row's tap or long-press menu too, since screen readers cannot swipe.
+Text colours in `constants/theme.ts` meet WCAG AA; accent-coloured words use
+`accentInk`, not `accent`. Every data screen has loading skeletons, empty states, error states with retry
 and pull-to-refresh. Messages always render on white, as senders design them.
 Chart colours were validated for contrast and colour-vision separation in both
 themes.

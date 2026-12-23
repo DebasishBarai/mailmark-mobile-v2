@@ -48,7 +48,7 @@ function Apply() {
   };
 
   return (
-    <Screen>
+    <Screen form>
       <ThemedText type="title">Earn 30% recurring</ThemedText>
       <ThemedText type="body" themeColor="textSecondary">
         Refer customers to Mailmark and earn 30% of their subscription every month. Applications are reviewed within 48 hours.
@@ -119,7 +119,7 @@ function Dashboard({ affiliate }: { affiliate: Affiliate }) {
             key={r._id}
             title={r.plan ? `${r.plan[0].toUpperCase()}${r.plan.slice(1)} plan` : 'Signed up'}
             subtitle={`${shortDate(r._creationTime)} · ${r.commissionCents > 0 ? `${money(r.commissionCents)}/mo` : 'no commission yet'}`}
-            right={<Badge label={r.status} tone={r.status === 'active' ? 'success' : r.status === 'canceled' ? 'neutral' : 'info'} />}
+            right={<Badge label={`${r.status[0].toUpperCase()}${r.status.slice(1)}`} tone={r.status === 'active' ? 'success' : r.status === 'canceled' ? 'neutral' : 'info'} />}
           />
         ))}
       </Group>
