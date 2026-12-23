@@ -2,10 +2,10 @@ import * as Clipboard from 'expo-clipboard';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 
 import { useActionSheet, type SheetOption } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import type { Email } from '@/lib/convex/types';
@@ -164,7 +164,7 @@ export function useEmailActions() {
         options.push({ label: 'Always move from this sender…', icon: 'filter', onPress: () => alwaysMove(email) });
         options.push({
           label: email.important ? 'Remove important mark' : 'Mark as important',
-          icon: 'star',
+          icon: 'important',
           onPress: () => void toggleImportant(email),
         });
         if (email.folder !== 'blocked') {

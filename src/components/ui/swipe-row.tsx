@@ -23,8 +23,9 @@ export type SwipeRowProps = {
 };
 
 /**
- * A list row with Mail-style swipe actions. A full swipe past the threshold
- * fires the outermost action, a partial swipe reveals the buttons.
+ * A list row with Mail-style swipe actions: swiping past the threshold reveals
+ * the buttons. Swipes are invisible to screen readers and absent on web, so
+ * every action here must also be reachable from the row's tap or long-press menu.
  */
 export function SwipeRow({ children, leading, trailing = [] }: SwipeRowProps) {
   const ref = useRef<SwipeableMethods>(null);
@@ -84,7 +85,7 @@ function ActionButton({
       onPress={onPress}
       style={[styles.action, { backgroundColor: action.color }, align === 'left' ? styles.left : null]}>
       <Icon name={action.icon} size={20} color="#ffffff" />
-      <ThemedText type="caption" color="#ffffff" style={styles.label}>
+      <ThemedText type="captionStrong" color="#ffffff">
         {action.label}
       </ThemedText>
     </Pressable>
@@ -103,8 +104,5 @@ const styles = StyleSheet.create({
   },
   left: {
     alignItems: 'center',
-  },
-  label: {
-    fontWeight: '600',
   },
 });

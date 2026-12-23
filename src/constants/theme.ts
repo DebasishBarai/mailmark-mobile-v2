@@ -5,6 +5,11 @@
  * (the product default — warm paper, ink, terracotta) and `enterprise-dark`
  * (slate surfaces). The dark palette keeps a lightened terracotta accent so the
  * brand colour survives the switch instead of turning blue mid-app.
+ *
+ * Every text colour below reads at 4.5:1 or better (WCAG AA) on every ground
+ * it rests on, the tinted `*Soft` ones included. `accent` is the brand fill
+ * and icon colour; accent-coloured words use `accentInk`, which is dark (or
+ * light) enough to read at caption size.
  */
 
 import '@/global.css';
@@ -22,15 +27,16 @@ export const Colors = {
     border: '#d3cabb',
     borderStrong: '#beb5a1',
     text: '#16130f',
-    textSecondary: '#7c7365',
-    textMuted: '#9d9482',
+    textSecondary: '#544d44',
+    textMuted: '#675f50',
     accent: '#ce3a1b',
+    accentInk: '#b13217',
     accentPressed: '#a82c11',
     accentText: '#fbf9f4',
     accentSoft: '#f6d6cc',
-    success: '#3f6b44',
+    success: '#3d6842',
     successSoft: '#dbe7d5',
-    warning: '#9a6b12',
+    warning: '#7f580f',
     warningSoft: '#f2e3c4',
     danger: '#a82c11',
     dangerSoft: '#f6d6cc',
@@ -50,9 +56,10 @@ export const Colors = {
     border: '#334155',
     borderStrong: '#475569',
     text: '#e2e8f0',
-    textSecondary: '#94a3b8',
-    textMuted: '#64748b',
+    textSecondary: '#b3bdcc',
+    textMuted: '#8c99ac',
     accent: '#f0714f',
+    accentInk: '#f0714f',
     accentPressed: '#d85a3a',
     accentText: '#1a0d08',
     accentSoft: '#3a2018',

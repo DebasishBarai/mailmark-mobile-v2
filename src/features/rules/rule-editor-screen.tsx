@@ -1,15 +1,17 @@
 import { useMutation } from 'convex/react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, Field, Group, Icon, ListRow, LoadingState, Segmented } from '@/components/ui';
+import { Button, Chip, Field, Group, HeaderButton, Icon, ListRow, LoadingState, Segmented } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useWorkspace } from '@/features/workspace/workspace';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -78,6 +80,10 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
   const hasAction = !!folderKey || markRead || markImportant || skipInbox || blockSender;
   const canSave = hasCondition && hasAction && !busy && (folderKey !== NEW_FOLDER || !!newFolderName.trim());
 
+  const values = JSON.stringify([name, match, fromText, domainText, subjectText, toText, folderKey, newFolderName, markRead, markImportant, skipInbox, blockSender]);
+  const [saved] = useState(values);
+  const leaving = useDiscardGuard(values !== saved, rule ? undefined : 'This rule has not been created yet.');
+
   const save = async () => {
     if (!canSave) return;
     setBusy(true);
@@ -111,6 +117,7 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
         if (r.matched > 0) toast.show({ message: `Sorted ${r.matched} email${r.matched === 1 ? '' : 's'}${r.continuing ? ' so far' : ''}`, icon: 'check' });
       }
       haptic('success');
+      leaving();
       router.back();
     } catch (err) {
       haptic('error');
@@ -130,6 +137,7 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
         onPress: async () => {
           try {
             await deleteRule({ ruleId: rule._id });
+            leaving();
             router.back();
           } catch (err) {
             toast.show({ message: errorMessage(err), tone: 'error' });
@@ -150,13 +158,7 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
       <Stack.Screen
         options={{
           title: rule ? 'Edit rule' : 'New rule',
-          headerRight: () => (
-            <Pressable onPress={save} disabled={!canSave} hitSlop={10} accessibilityRole="button">
-              <ThemedText type="bodyStrong" themeColor={canSave ? 'accent' : 'textMuted'}>
-                Save
-              </ThemedText>
-            </Pressable>
-          ),
+          headerRight: () => <HeaderButton title="Save" strong disabled={!canSave} onPress={save} />,
         }}
       />
       <View style={styles.inner}>
@@ -181,6 +183,7 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
           value={fromText}
           onChangeText={setFromText}
           multiline
+          compact
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
@@ -192,17 +195,19 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
           value={domainText}
           onChangeText={setDomainText}
           multiline
+          compact
           autoCapitalize="none"
           autoCorrect={false}
           placeholder="@client.com"
         />
-        <Field label="Subject contains (one phrase per line)" value={subjectText} onChangeText={setSubjectText} multiline placeholder="invoice" />
+        <Field label="Subject contains (one phrase per line)" value={subjectText} onChangeText={setSubjectText} multiline compact placeholder="invoice" />
         <View style={styles.section}>
           <Field
             label="Sent to (To or Cc)"
             value={toText}
             onChangeText={setToText}
             multiline
+            compact
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -248,7 +253,7 @@ function Editor({ mailboxId, rule, folders }: { mailboxId: Id<'mailboxes'>; rule
 
         <Group title="Also">
           <ListRow title="Mark as read" icon="markRead" toggle={{ value: markRead, onChange: setMarkRead }} />
-          <ListRow title="Mark as important" icon="star" toggle={{ value: markImportant, onChange: setMarkImportant }} />
+          <ListRow title="Mark as important" icon="important" toggle={{ value: markImportant, onChange: setMarkImportant }} />
           <ListRow title="Skip inbox" subtitle={folderKey ? undefined : 'Goes to Archive'} icon="archive" toggle={{ value: skipInbox, onChange: setSkipInbox }} />
           <ListRow title="Block sender" subtitle="Goes to Blocked" icon="block" destructive toggle={{ value: blockSender, onChange: setBlockSender }} />
         </Group>

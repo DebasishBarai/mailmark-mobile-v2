@@ -34,7 +34,9 @@ export function MailboxPickerScreen() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic">
-      <ThemedText type="heading">Mailboxes</ThemedText>
+      <ThemedText type="heading" accessibilityRole="header">
+        Folders and mailboxes
+      </ThemedText>
 
       {mailbox ? (
         <Group title={mailbox.fullAddress}>
@@ -45,11 +47,10 @@ export function MailboxPickerScreen() {
               icon={f.icon}
               iconColor={f.key === folder ? theme.accent : undefined}
               right={
-                f.key === 'inbox' && (unreadByMailbox[mailbox._id] ?? 0) > 0 ? (
-                  <Badge label={String(unreadByMailbox[mailbox._id])} tone="accent" />
-                ) : f.key === folder ? (
-                  <Icon name="check" size={16} color={theme.accent} />
-                ) : undefined
+                <View style={styles.right}>
+                  {f.key === 'inbox' && (unreadByMailbox[mailbox._id] ?? 0) > 0 ? <Badge label={String(unreadByMailbox[mailbox._id])} tone="accent" /> : null}
+                  {f.key === folder ? <Icon name="check" size={16} color={theme.accent} /> : null}
+                </View>
               }
               onPress={() => {
                 haptic('selection');

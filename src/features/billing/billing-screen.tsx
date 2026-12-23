@@ -1,19 +1,22 @@
 import { useAction } from 'convex/react';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, ErrorState, Group, Icon, ListRow, LoadingState, ProgressBar, Screen } from '@/components/ui';
+import { Badge, Button, Card, ErrorState, Group, Icon, ListRow, LoadingState, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
-import { shortDate } from '@/lib/format';
+import { WebLinks } from '@/lib/config';
+import { isoDay, shortDate } from '@/lib/format';
 
 import { PLAN_DETAILS, planName } from './plans';
+import { UsageRow } from './usage-row';
 
 type PaidPlan = keyof typeof PLAN_DETAILS;
 
@@ -101,18 +104,21 @@ export function BillingScreen() {
           </ThemedText>
         )}
         {sub?.status === 'past_due' ? (
-          <ThemedText type="small" themeColor="warning">
-            Your last payment failed. Update your payment method to keep sending.
-          </ThemedText>
+          <>
+            <ThemedText type="small" themeColor="warning">
+              Your last payment failed. Update your payment method to keep sending.
+            </ThemedText>
+            <Button title="Update payment on the web" icon="external" onPress={() => WebBrowser.openBrowserAsync(WebLinks.billing)} />
+          </>
         ) : null}
       </Card>
 
       {u ? (
-        <Group title="Usage this period" footer={`Period started ${u.usage.periodStartedAt}.`}>
-          <Usage label="Emails sent" used={u.usage.emailsSentThisPeriod} limit={u.limits.emailsPerMonth} />
-          <Usage label="Recipients" used={u.usage.recipients} limit={u.limits.recipients} />
-          <Usage label="Domains" used={u.usage.domains} limit={u.limits.domains} />
-          <Usage label="Mailboxes" used={u.usage.mailboxes} limit={u.limits.mailboxes} />
+        <Group title="Usage this period" footer={`Period started ${isoDay(u.usage.periodStartedAt)}.`}>
+          <UsageRow label="Emails sent" used={u.usage.emailsSentThisPeriod} limit={u.limits.emailsPerMonth} />
+          <UsageRow label="Recipients" used={u.usage.recipients} limit={u.limits.recipients} />
+          <UsageRow label="Domains" used={u.usage.domains} limit={u.limits.domains} />
+          <UsageRow label="Mailboxes" used={u.usage.mailboxes} limit={u.limits.mailboxes} />
         </Group>
       ) : null}
 
@@ -126,7 +132,7 @@ export function BillingScreen() {
               subtitle={PLAN_DETAILS[plan].features.join(' · ')}
               icon={current ? 'checkCircle' : 'card'}
               iconColor={current ? theme.success : undefined}
-              disabled={current || busy !== null}
+              disabled={!current && busy !== null}
               right={current ? <Badge label="Current" tone="success" /> : busy === plan ? <Icon name="pending" size={14} color={theme.textMuted} /> : undefined}
               onPress={current ? undefined : () => choose(plan)}
             />
@@ -141,24 +147,6 @@ export function BillingScreen() {
   );
 }
 
-function Usage({ label, used, limit }: { label: string; used: number; limit: number | null }) {
-  const theme = useTheme();
-  const ratio = limit ? used / limit : 0;
-  return (
-    <View style={styles.usage}>
-      <View style={styles.row}>
-        <ThemedText type="body" style={styles.flex}>
-          {label}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {used.toLocaleString()} / {limit === null ? '∞' : limit.toLocaleString()}
-        </ThemedText>
-      </View>
-      {limit !== null ? <ProgressBar value={ratio} color={ratio > 0.9 ? theme.danger : ratio > 0.75 ? theme.warning : theme.accent} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   current: {
     gap: Spacing.two,
@@ -170,10 +158,5 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  usage: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    gap: Spacing.two,
   },
 });

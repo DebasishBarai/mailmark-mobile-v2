@@ -116,6 +116,16 @@ export function dnsRecords(domain: DomainWithRegion): DnsRecord[] {
   ];
 }
 
+/**
+ * How many of the records the owner should add are in place. The receiving MX
+ * is optional, so counting it would leave an owner who rightly skips it short
+ * forever.
+ */
+export function dnsProgress(records: DnsRecord[]): { done: number; total: number } {
+  const tracked = records.filter((r) => r.group !== 'receiving');
+  return { done: tracked.filter((r) => r.verified).length, total: tracked.length };
+}
+
 export function fullHost(record: DnsRecord, domain: string) {
   return record.name === '@' ? domain : `${record.name}.${domain}`;
 }

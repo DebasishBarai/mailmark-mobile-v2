@@ -8,12 +8,14 @@ function startOfDay(ts: number) {
   return d.getTime();
 }
 
-/** List timestamps: "14:05" today, "Yesterday", weekday this week, else a date. */
+/** List timestamps: "14:05" today, "Yesterday", weekday this week, else a date. Scheduled mail lies ahead: "Tomorrow", else a date. */
 export function listDate(ts: number, now = Date.now()): string {
   const today = startOfDay(now);
-  if (ts >= today) return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (ts >= today - DAY) return 'Yesterday';
-  if (ts >= today - 6 * DAY) return new Date(ts).toLocaleDateString(undefined, { weekday: 'short' });
+  const tomorrow = startOfDay(today + 1.5 * DAY);
+  if (ts >= tomorrow && ts < startOfDay(tomorrow + 1.5 * DAY)) return 'Tomorrow';
+  if (ts >= today && ts < tomorrow) return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (ts < today && ts >= today - DAY) return 'Yesterday';
+  if (ts < today && ts >= today - 6 * DAY) return new Date(ts).toLocaleDateString(undefined, { weekday: 'short' });
   const sameYear = new Date(ts).getFullYear() === new Date(now).getFullYear();
   return new Date(ts).toLocaleDateString(undefined, {
     day: 'numeric',
@@ -36,6 +38,12 @@ export function fullDate(ts: number): string {
 
 export function shortDate(ts: number): string {
   return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** A date the server sends as "2026-12-01", in the reader's own style and without shifting a day across time zones. */
+export function isoDay(day: string): string {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  return y && m && d ? shortDate(new Date(y, m - 1, d).getTime()) : day;
 }
 
 /** "5m ago", "3h ago", "2d ago". */

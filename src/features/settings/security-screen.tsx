@@ -51,12 +51,6 @@ export function SecurityScreen() {
           disabled={!available}
           toggle={{ value: prefs.appLock, onChange: toggleLock, disabled: !available }}
         />
-        <ListRow
-          title="Block remote images"
-          subtitle="Stops senders seeing when you open their mail"
-          icon="eye"
-          toggle={{ value: prefs.blockRemoteImages, onChange: (v) => update('blockRemoteImages', v) }}
-        />
       </Group>
       <Group title="Account" footer="Your password, two-step verification and active sessions are managed by your Mailmark account on the web.">
         <ListRow title="Signed in as" value={user?.primaryEmailAddress?.emailAddress} icon="user" />

@@ -1,11 +1,13 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+import { Overlay } from './overlay';
 
 export type ToastInput = {
   message: string;
@@ -20,7 +22,7 @@ type ToastApi = { show: (toast: ToastInput) => void };
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** Transient confirmations ("Moved to Trash · Undo") above the tab bar. */
+/** Transient confirmations ("Moved to Trash · Undo") above the tab bar, and above open modals. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<(ToastInput & { id: number }) | null>(null);
   const counter = useRef(0);
@@ -35,7 +37,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={value}>
       {children}
-      {toast ? <ToastView key={toast.id} toast={toast} onDone={() => setToast(null)} /> : null}
+      {toast ? (
+        <Overlay>
+          <ToastView key={toast.id} toast={toast} onDone={() => setToast(null)} />
+        </Overlay>
+      ) : null}
     </ToastContext>
   );
 }
@@ -55,9 +61,15 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
     Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
       Animated.timing(anim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => onDone());
-    }, toast.durationMs ?? (toast.action ? 5000 : 2600));
+      // Long enough to reach Undo, or to read why something failed.
+    }, toast.durationMs ?? (toast.action || toast.tone === 'error' ? 5000 : 2600));
     return () => clearTimeout(timer);
   }, [anim, onDone, toast]);
+
+  // Android announces the live region below; iOS has none.
+  useEffect(() => {
+    if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(toast.message);
+  }, [toast.message]);
 
   const color = toast.tone === 'error' ? theme.danger : toast.tone === 'success' ? theme.success : theme.text;
 
@@ -75,7 +87,7 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
           },
         ]}>
         {toast.icon ? <Icon name={toast.icon} size={18} color={color} /> : null}
-        <ThemedText type="small" color={color} style={styles.message} numberOfLines={3}>
+        <ThemedText type="small" color={color} style={styles.message} numberOfLines={5}>
           {toast.message}
         </ThemedText>
         {toast.action ? (
@@ -86,7 +98,7 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
               toast.action?.onPress();
               onDone();
             }}>
-            <ThemedText type="smallStrong" themeColor="accent">
+            <ThemedText type="smallStrong" themeColor="accentInk">
               {toast.action.label}
             </ThemedText>
           </Pressable>

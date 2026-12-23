@@ -2,14 +2,16 @@ import { useMutation } from 'convex/react';
 import { Stack, router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, EmptyState, Group, IconButton, ListRow, Screen, Segmented, SwipeRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { Config, WebLinks } from '@/lib/config';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
@@ -22,6 +24,7 @@ import { CodeBlock } from './code-block';
 export function DeveloperScreen() {
   const theme = useTheme();
   const toast = useToast();
+  const sheet = useActionSheet();
   const keys = useLiveQuery(api.apiKeys.listForCurrentUser, {});
   const revoke = useMutation(api.apiKeys.revoke);
   const { domains, mailboxes } = useWorkspace();
@@ -75,7 +78,7 @@ await client.send({
       />
       <Group
         title="API keys"
-        footer="Keys are shown once when created and stored only as a hash. Swipe a key to revoke it.">
+        footer="Keys are shown once when created and stored only as a hash. Tap a key to revoke it.">
         {(keys.data ?? []).map((k) => {
           const domain = domains.data?.find((d) => d._id === k.domainId);
           return (
@@ -87,7 +90,9 @@ await client.send({
                   monoSubtitle
                   icon="key"
                   right={<Badge label={k.scope === 'domain' || k.domainId ? domain?.domain ?? 'Domain' : 'All domains'} />}
-                  onLongPress={() => confirmRevoke(k)}
+                  accessibilityHint="Shows actions"
+                  showChevron={false}
+                  onPress={() => sheet.show({ title: k.name, options: [{ label: 'Revoke key', icon: 'trash', destructive: true, onPress: () => confirmRevoke(k) }] })}
                 />
               </View>
             </SwipeRow>

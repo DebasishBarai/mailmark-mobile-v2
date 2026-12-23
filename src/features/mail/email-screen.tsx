@@ -203,7 +203,7 @@ function Reader({ email }: { email: Email }) {
                   <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
                     Remote images are blocked.
                   </ThemedText>
-                  <ThemedText type="smallStrong" themeColor="accent">
+                  <ThemedText type="smallStrong" themeColor="accentInk">
                     Load images
                   </ThemedText>
                 </Pressable>

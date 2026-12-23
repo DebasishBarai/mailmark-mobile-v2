@@ -1,5 +1,5 @@
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ActionSheetIOS, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -76,14 +76,30 @@ export function useActionSheet(): ActionSheetApi {
 function BottomSheet({ request, onClose }: { request: SheetRequest | null; onClose: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // The backdrop fades with the modal and only the sheet moves, so the dimmed
+  // area does not slide up with it.
+  const [slide] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (!request) return;
+    slide.setValue(1);
+    Animated.timing(slide, { toValue: 0, duration: 220, useNativeDriver: true }).start();
+  }, [request, slide]);
 
   return (
-    <Modal visible={!!request} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose} accessibilityLabel="Close menu" />
-      <View
+    <Modal visible={!!request} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu" />
+      <Animated.View
+        accessibilityViewIsModal
         style={[
           styles.sheet,
-          { backgroundColor: theme.surfaceRaised, paddingBottom: insets.bottom + Spacing.three },
+          {
+            backgroundColor: theme.surfaceRaised,
+            paddingBottom: insets.bottom + Spacing.three,
+            maxHeight: height * 0.8,
+            transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 240] }) }],
+          },
         ]}>
         <View style={[styles.grabber, { backgroundColor: theme.borderStrong }]} />
         {request?.title ? (
@@ -96,29 +112,35 @@ function BottomSheet({ request, onClose }: { request: SheetRequest | null; onClo
             {request.message}
           </ThemedText>
         ) : null}
-        {request?.options.map((option) => (
-          <Pressable
-            key={option.label}
-            accessibilityRole="button"
-            onPress={() => {
-              onClose();
-              option.onPress();
-            }}
-            style={({ pressed }) => [styles.option, pressed && { backgroundColor: theme.backgroundSelected }]}>
-            {option.icon ? (
-              <Icon name={option.icon} size={20} color={option.destructive ? theme.danger : theme.text} />
-            ) : null}
-            <ThemedText type="body" themeColor={option.destructive ? 'danger' : 'text'}>
-              {option.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
+        {/* A long list (every mailbox, every folder) scrolls inside the sheet. */}
+        <ScrollView bounces={false}>
+          {request?.options.map((option) => (
+            <Pressable
+              key={option.label}
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                option.onPress();
+              }}
+              style={({ pressed }) => [styles.option, pressed && { backgroundColor: theme.backgroundSelected }]}>
+              {option.icon ? (
+                <Icon name={option.icon} size={20} color={option.destructive ? theme.danger : theme.text} />
+              ) : null}
+              <ThemedText type="body" themeColor={option.destructive ? 'danger' : 'text'} style={styles.optionLabel}>
+                {option.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  optionLabel: {
+    flex: 1,
+  },
   backdrop: {
     ...StyleSheet.absoluteFill,
   },
@@ -148,6 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.four,
     minHeight: 52,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.five,
   },
 });

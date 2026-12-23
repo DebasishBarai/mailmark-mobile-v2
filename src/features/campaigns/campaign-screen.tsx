@@ -2,7 +2,7 @@ import { useConvex } from 'convex/react';
 import type { PaginationResult } from 'convex/server';
 import { Stack, router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/feedback/toast';
@@ -12,6 +12,7 @@ import { DELIVERY_META, deliveryState, useToneColor } from '@/features/mail/deli
 import { emailHref } from '@/features/mail/use-email';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import type { Email, SequenceEnrollment } from '@/lib/convex/types';
@@ -23,7 +24,7 @@ import { setCampaignHandoff } from './new/handoff';
 import { notOpenedEmails, recallCampaignMessage, recipientColumns, sendAgainRecipients, splitSignature } from './send-again';
 import { shareCampaignCsv } from './share-csv';
 import { SEQUENCE_STATUS } from './sequence-card';
-import { campaignStats, matchesFilter, rate, type RecipientFilter } from './stats';
+import { campaignStats, matchesFilter, rate, type CampaignStats, type RecipientFilter } from './stats';
 import type { CampaignDraft } from './new/draft';
 import { useCampaignRecipients } from './use-campaign-recipients';
 import { useSequences } from './use-sequences';
@@ -135,11 +136,6 @@ export function CampaignScreen({ batchId }: { batchId: string }) {
   const sendAgain = () => {
     if (followUp?.status !== 'active') return void prepareSendAgain();
     const message = "This campaign's follow-ups are still going out to people who haven't replied. Send a new campaign to those who didn't open anyway?";
-    // Alert does nothing on the web build.
-    if (process.env.EXPO_OS === 'web') {
-      if (window.confirm(message)) void prepareSendAgain();
-      return;
-    }
     Alert.alert('Send again?', message, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Send again', onPress: () => void prepareSendAgain() },
@@ -209,16 +205,7 @@ export function CampaignScreen({ batchId }: { batchId: string }) {
         </ThemedText>
       </View>
 
-      <View style={styles.grid}>
-        <StatTile label="Delivered" value={stats.delivered} total={sent} color={theme.success} icon="check" />
-        <StatTile label="Opened" value={stats.opened} total={sent} color={theme.info} icon="eye" />
-        <StatTile label="Clicked" value={stats.clicked} total={sent} color={theme.accent} icon="cursor" />
-        <StatTile label="Replied" value={stats.replied} total={sent} color={theme.accent} icon="reply" />
-        <StatTile label="Bounced" value={stats.bounced + stats.failed} total={sent} color={theme.danger} icon="bounce" />
-        <StatTile label={stats.scheduled ? 'Scheduled' : 'Pending'} value={stats.scheduled || stats.pending} total={stats.total} color={theme.textMuted} icon="pending" />
-      </View>
-
-      {sent > 0 ? <Funnel sent={sent} delivered={stats.delivered} opened={stats.opened} clicked={stats.clicked} replied={stats.replied} /> : null}
+      {sent > 0 ? <Engagement sent={sent} stats={stats} /> : null}
       {sent > 0 ? (
         <ThemedText type="caption" themeColor="textMuted">
           Opens are a rough guide: some email apps open every message automatically. Replies are the surest sign.
@@ -280,51 +267,59 @@ export function CampaignScreen({ batchId }: { batchId: string }) {
   );
 }
 
-function StatTile({ label, value, total, color, icon }: { label: string; value: number; total: number; color: string; icon: 'check' | 'eye' | 'cursor' | 'reply' | 'bounce' | 'pending' }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.tile, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]} accessibilityLabel={`${label}: ${value}, ${rate(value, total)} percent`}>
-      <View style={styles.tileTop}>
-        <Icon name={icon} size={14} color={color} />
-        <ThemedText type="caption" themeColor="textSecondary">
-          {label}
-        </ThemedText>
-      </View>
-      <ThemedText type="heading">{value.toLocaleString()}</ThemedText>
-      <ThemedText type="caption" themeColor="textMuted">
-        {rate(value, total)}%
-      </ThemedText>
-    </View>
-  );
-}
-
-function Funnel({ sent, delivered, opened, clicked, replied }: { sent: number; delivered: number; opened: number; clicked: number; replied: number }) {
+/**
+ * How far the campaign got, as a funnel of the people it was sent to, with
+ * what is still on its way or went wrong underneath.
+ */
+function Engagement({ sent, stats }: { sent: number; stats: CampaignStats }) {
   const theme = useTheme();
   const rows = [
-    { label: 'Sent', value: sent, color: theme.textSecondary },
-    { label: 'Delivered', value: delivered, color: theme.success },
-    { label: 'Opened', value: opened, color: theme.info },
-    { label: 'Clicked', value: clicked, color: theme.accent },
-    { label: 'Replied', value: replied, color: theme.accent },
+    { label: 'Delivered', value: stats.delivered, color: theme.success },
+    { label: 'Opened', value: stats.opened, color: theme.info },
+    { label: 'Clicked', value: stats.clicked, color: theme.accent },
+    { label: 'Replied', value: stats.replied, color: theme.accent },
+  ];
+  const bounced = stats.bounced + stats.failed;
+  const rest = [
+    ...(bounced ? [{ icon: 'bounce' as const, color: theme.danger, text: `${bounced.toLocaleString()} bounced (${rate(bounced, sent)}%)` }] : []),
+    ...(stats.pending ? [{ icon: 'pending' as const, color: theme.textMuted, text: `${stats.pending.toLocaleString()} still sending` }] : []),
+    ...(stats.scheduled ? [{ icon: 'calendar' as const, color: theme.info, text: `${stats.scheduled.toLocaleString()} scheduled` }] : []),
   ];
   return (
     <Card style={styles.funnel}>
       <ThemedText type="label" themeColor="textSecondary">
-        Engagement
+        Of {sent.toLocaleString()} sent
       </ThemedText>
       {rows.map((r) => (
-        <View key={r.label} style={styles.funnelRow}>
-          <ThemedText type="small" style={styles.funnelLabel}>
-            {r.label}
-          </ThemedText>
-          <View style={[styles.funnelTrack, { backgroundColor: theme.backgroundElement }]}>
-            <View style={{ width: `${sent ? (r.value / sent) * 100 : 0}%`, backgroundColor: r.color, height: '100%', borderRadius: 4 }} />
+        <View key={r.label} style={styles.funnelRow} accessible accessibilityLabel={`${r.label}: ${r.value}, ${rate(r.value, sent)} percent`}>
+          <View style={styles.funnelText}>
+            <ThemedText type="body" style={styles.flex}>
+              {r.label}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {r.value.toLocaleString()}
+            </ThemedText>
+            <ThemedText type="bodyStrong" style={styles.funnelRate}>
+              {rate(r.value, sent)}%
+            </ThemedText>
           </View>
-          <ThemedText type="caption" themeColor="textSecondary" style={styles.funnelValue}>
-            {r.value.toLocaleString()}
-          </ThemedText>
+          <View style={[styles.funnelTrack, { backgroundColor: theme.backgroundSelected }]}>
+            <View style={{ width: `${sent ? Math.min(100, (r.value / sent) * 100) : 0}%`, backgroundColor: r.color, height: '100%', borderRadius: 3 }} />
+          </View>
         </View>
       ))}
+      {rest.length > 0 ? (
+        <View style={styles.funnelRest}>
+          {rest.map((r) => (
+            <View key={r.text} style={styles.funnelNote}>
+              <Icon name={r.icon} size={14} color={r.color} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {r.text}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -369,44 +364,37 @@ const styles = StyleSheet.create({
   titleBlock: {
     gap: Spacing.one,
   },
-  grid: {
+  funnel: {
+    gap: Spacing.three,
+  },
+  funnelRow: {
+    gap: Spacing.one,
+  },
+  funnelText: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.two,
   },
-  tile: {
-    flexBasis: '31%',
-    flexGrow: 1,
-    padding: Spacing.three,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 2,
+  funnelRate: {
+    minWidth: 52,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
-  tileTop: {
+  funnelTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  funnelRest: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Spacing.four,
+    rowGap: Spacing.one,
+  },
+  funnelNote: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
-  },
-  funnel: {
-    gap: Spacing.two,
-  },
-  funnelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  funnelLabel: {
-    width: 72,
-  },
-  funnelTrack: {
-    flex: 1,
-    height: 10,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  funnelValue: {
-    width: 52,
-    textAlign: 'right',
   },
   followUp: {
     flexDirection: 'row',
@@ -426,11 +414,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
-  },
-  status: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

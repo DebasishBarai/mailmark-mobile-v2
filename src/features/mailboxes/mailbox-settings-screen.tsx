@@ -15,6 +15,7 @@ import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
 import type { Id, Mailbox, WarmupSpeed } from '@/lib/convex/types';
+import { markdownPreview } from '@/lib/email/compose';
 import { haptic } from '@/lib/haptics';
 
 import { AVATAR_NOTE, pickAvatarImage } from './pick-avatar';
@@ -104,7 +105,7 @@ function Settings({ mailbox }: { mailbox: Mailbox }) {
 
 
   return (
-    <Screen>
+    <Screen form>
       <Stack.Screen options={{ title: mailbox.address }} />
       <View style={styles.header}>
         <ThemedText type="title">{mailbox.fullAddress}</ThemedText>
@@ -134,7 +135,7 @@ function Settings({ mailbox }: { mailbox: Mailbox }) {
       <Group title="Signature">
         <ListRow
           title={mailbox.signature ? 'Edit signature' : 'Add a signature'}
-          subtitle={mailbox.signature ?? 'Added below messages you write. Markdown is supported.'}
+          subtitle={mailbox.signature ? markdownPreview(mailbox.signature) : 'Added below messages you write. Markdown is supported.'}
           subtitleLines={3}
           icon="signature"
           onPress={() => router.push({ pathname: '/signature', params: { mailboxId: mailbox._id } })}
@@ -178,7 +179,7 @@ function Settings({ mailbox }: { mailbox: Mailbox }) {
               <ThemedText type="body" style={styles.flex}>
                 Day {warmup.currentDay} · {warmup.sentToday}/{warmup.dailyLimit} today
               </ThemedText>
-              <Badge label={warmup.status} tone={warmup.status === 'active' ? 'success' : warmup.status === 'paused' ? 'warning' : 'neutral'} />
+              <Badge label={warmup.status === 'active' ? 'Warming' : warmup.status === 'paused' ? 'Paused' : 'Complete'} tone={warmup.status === 'active' ? 'success' : warmup.status === 'paused' ? 'warning' : 'neutral'} />
             </View>
             <ProgressBar value={warmup.healthScore / 100} color={warmup.healthScore >= 80 ? theme.success : theme.warning} />
             <ThemedText type="caption" themeColor="textSecondary">

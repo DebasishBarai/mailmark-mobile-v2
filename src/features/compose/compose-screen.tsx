@@ -2,14 +2,14 @@ import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useAction, useMutation } from 'convex/react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, Icon, IconButton, LoadingState } from '@/components/ui';
+import { Button, Chip, HeaderButton, Icon, IconButton, LoadingState, Toggle } from '@/components/ui';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { setCampaignHandoff } from '@/features/campaigns/new/handoff';
 import { newBatchId } from '@/features/campaigns/new/send-campaign';
@@ -19,15 +19,17 @@ import { useEmailBody } from '@/features/mail/use-email-body';
 import { usePreferences } from '@/features/settings/preferences';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
 import type { Email, Id, Mailbox } from '@/lib/convex/types';
-import { isValidEmail, rawEmail } from '@/lib/email/address';
+import { isValidEmail, rawEmail, splitAddresses } from '@/lib/email/address';
 import {
   buildBody,
   forwardQuote,
   forwardSubject,
+  markdownPreview,
   replyAllRecipients,
   replyQuote,
   replySubject,
@@ -180,6 +182,14 @@ function Composer({
   const [customDate, setCustomDate] = useState(() => new Date(Date.now() + 2 * 60 * 60 * 1000));
   const [minimumDate] = useState(() => new Date(Date.now() + 5 * 60 * 1000));
   const sent = useRef(false);
+  const scroller = useRef<KeyboardAwareScrollViewRef>(null);
+  const subjectInput = useRef<TextInput>(null);
+  // Addresses typed but not yet tokens. Tapping Send does not blur the field, so
+  // without these a typed Cc would be dropped without a word.
+  const [typed, setTyped] = useState({ to: '', cc: '', bcc: '' });
+  const typedTo = splitAddresses(typed.to).filter(isValidEmail);
+  const allCc = [...new Set([...cc, ...splitAddresses(typed.cc).filter(isValidEmail)])];
+  const allBcc = [...new Set([...bcc, ...splitAddresses(typed.bcc).filter(isValidEmail)])];
 
   const groups = useLiveQuery(api.senderGroups.list, { mailboxId: mailbox._id });
   const selectedGroups = (groups.data ?? []).filter((g) => groupIds.includes(g._id));
@@ -229,18 +239,31 @@ function Composer({
     return () => clearTimeout(timer);
   }, [to, cc, bcc, verification, verify]);
 
-  const allTo = useMemo(
-    () => [...new Set([...to, ...selectedGroups.flatMap((g) => g.emails)])],
-    [to, selectedGroups],
-  );
+  const allTo = [...new Set([...to, ...typedTo, ...selectedGroups.flatMap((g) => g.emails)])];
   // Null until the owner flips the switch: separate copies are the default once
   // To holds more than a handful of people.
   const [separateChoice, setSeparateChoice] = useState<boolean | null>(null);
   const manyInTo = allTo.length > BULK_TO_WARNING_THRESHOLD;
   const separately = manyInTo && (separateChoice ?? true);
-  const invalid = [...allTo, ...cc, ...bcc].filter((e) => verification[e.toLowerCase()]?.isValid === false);
+  const invalid = [...allTo, ...allCc, ...allBcc].filter((e) => verification[e.toLowerCase()]?.isValid === false);
   const attachmentBytes = attachments.reduce((sum, a) => sum + a.size, 0);
-  const canSend = allTo.length + cc.length + bcc.length > 0 && subject.trim().length > 0 && !sending;
+  const missing = allTo.length + allCc.length + allBcc.length === 0 ? 'recipient' : !subject.trim() ? 'subject' : null;
+  const canSend = !missing && !sending;
+
+  // The Send button always answers: a greyed-out one leaves people guessing.
+  const ready = () => {
+    if (sending) return false;
+    if (!missing) return true;
+    haptic('warning');
+    toast.show({ message: missing === 'recipient' ? 'Add someone to send this to.' : 'Add a subject before sending.', icon: 'info' });
+    if (missing === 'subject') subjectInput.current?.focus();
+    return false;
+  };
+
+  // The reason a send failed is at the top, often scrolled away by then.
+  useEffect(() => {
+    if (error) scroller.current?.scrollTo({ y: 0, animated: true });
+  }, [error]);
 
   const fullBody = useCallback(
     () =>
@@ -266,8 +289,8 @@ function Composer({
   const payload = () => ({
     mailboxId: mailbox._id,
     to: allTo,
-    cc: cc.length ? cc : undefined,
-    bcc: bcc.length ? bcc : undefined,
+    cc: allCc.length ? allCc : undefined,
+    bcc: allBcc.length ? allBcc : undefined,
     subject,
     body: fullBody(),
     attachments: attachments.length ? attachments.map(({ filename, contentType: ct, data }) => ({ filename, contentType: ct, data })) : undefined,
@@ -365,6 +388,7 @@ function Composer({
   };
 
   const confirmAndSend = () => {
+    if (!ready()) return;
     if (invalid.length > 0 && prefs.confirmSend) {
       Alert.alert(
         'Some addresses look invalid',
@@ -403,6 +427,7 @@ function Composer({
   };
 
   const openSchedule = () => {
+    if (!ready()) return;
     sheet.show({
       title: 'Send later',
       options: [
@@ -528,28 +553,25 @@ function Composer({
       <Stack.Screen
         options={{
           title,
-          headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={discard} hitSlop={10}>
-              <ThemedText type="body" themeColor="accent">
-                Cancel
-              </ThemedText>
-            </Pressable>
-          ),
+          headerLeft: () => <HeaderButton title="Cancel" onPress={discard} />,
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Send"
-              accessibilityState={{ disabled: !canSend }}
-              disabled={!canSend}
+              accessibilityLabel={sending ? 'Sending' : 'Send'}
+              accessibilityHint="Long press to send later"
+              accessibilityState={{ busy: sending !== null }}
+              disabled={sending !== null}
+              hitSlop={6}
               onPress={confirmAndSend}
               onLongPress={openSchedule}
               style={[styles.sendButton, { backgroundColor: canSend ? theme.accent : theme.backgroundSelected }]}>
-              <Icon name="send" size={16} color={canSend ? theme.accentText : theme.textMuted} />
+              {sending ? <ActivityIndicator size="small" color={theme.textMuted} /> : <Icon name="send" size={18} color={canSend ? theme.accentText : theme.textMuted} />}
             </Pressable>
           ),
         }}
       />
       <KeyboardAwareScrollView
+        ref={scroller}
         bottomOffset={72}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scroll}
@@ -564,7 +586,7 @@ function Composer({
             </View>
           ) : null}
 
-          <Pressable onPress={chooseFrom} style={[styles.fromRow, { borderBottomColor: theme.border }]} accessibilityRole="button">
+          <Pressable onPress={chooseFrom} disabled={mailboxes.length < 2} style={[styles.fromRow, { borderBottomColor: theme.border }]} accessibilityRole="button">
             <ThemedText type="body" themeColor="textMuted" style={styles.label}>
               From
             </ThemedText>
@@ -583,12 +605,13 @@ function Composer({
             suggestions={suggestions}
             verification={verification}
             autoFocus={initial.to.length === 0 && !draft}
+            onPendingChange={(text) => setTyped((t) => ({ ...t, to: text }))}
             trailing={
               <View style={styles.fieldActions}>
-                <IconButton icon="team" label="Add sender group" size={18} color={theme.textSecondary} onPress={chooseGroup} />
+                <IconButton icon="team" label="Add sender group" size={18} color={theme.textSecondary} onPress={chooseGroup} style={styles.groupButton} />
                 {!showCcBcc ? (
-                  <Pressable onPress={() => setShowCcBcc(true)} hitSlop={8} style={styles.ccToggle}>
-                    <ThemedText type="small" themeColor="accent">
+                  <Pressable accessibilityRole="button" onPress={() => setShowCcBcc(true)} hitSlop={8} style={styles.ccToggle}>
+                    <ThemedText type="small" themeColor="accentInk">
                       Cc/Bcc
                     </ThemedText>
                   </Pressable>
@@ -598,8 +621,8 @@ function Composer({
           />
           {showCcBcc ? (
             <>
-              <RecipientField label="Cc" value={cc} onChange={setCc} suggestions={suggestions} verification={verification} />
-              <RecipientField label="Bcc" value={bcc} onChange={setBcc} suggestions={suggestions} verification={verification} />
+              <RecipientField label="Cc" value={cc} onChange={setCc} onPendingChange={(text) => setTyped((t) => ({ ...t, cc: text }))} suggestions={suggestions} verification={verification} />
+              <RecipientField label="Bcc" value={bcc} onChange={setBcc} onPendingChange={(text) => setTyped((t) => ({ ...t, bcc: text }))} suggestions={suggestions} verification={verification} />
             </>
           ) : null}
 
@@ -609,31 +632,27 @@ function Composer({
                 <ThemedText type="smallStrong">Send each person their own copy</ThemedText>
                 <ThemedText type="caption" themeColor="textSecondary">
                   {separately
-                    ? `${allTo.length} separate emails, so nobody sees anyone else's address.${cc.length + bcc.length > 0 ? ' Cc and Bcc are left off.' : ''}`
+                    ? `${allTo.length} separate emails, so nobody sees anyone else's address.${allCc.length + allBcc.length > 0 ? ' Cc and Bcc are left off.' : ''}`
                     : `One email with all ${allTo.length} people in To. Everyone will see each other's address.`}
                 </ThemedText>
                 {canContinueAsCampaign ? (
                   <Pressable onPress={continueAsCampaign} hitSlop={8} accessibilityRole="button" style={styles.campaignLink}>
                     <ThemedText type="caption" themeColor="textSecondary">
-                      Want to personalise it or add follow-ups?{cc.length + bcc.length > 0 ? ' Cc and Bcc are not carried over.' : ''}
+                      Want to personalise it or add follow-ups?{allCc.length + allBcc.length > 0 ? ' Cc and Bcc are not carried over.' : ''}
                     </ThemedText>
-                    <ThemedText type="smallStrong" themeColor="accent">
+                    <ThemedText type="smallStrong" themeColor="accentInk">
                       Continue as a campaign
                     </ThemedText>
                   </Pressable>
                 ) : null}
               </View>
-              <Switch
-                value={separately}
-                onValueChange={setSeparateChoice}
-                trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
-                accessibilityLabel="Send each person their own copy"
-              />
+              <Toggle value={separately} onChange={setSeparateChoice} label="Send each person their own copy" />
             </View>
           ) : null}
 
           <View style={[styles.subjectRow, { borderBottomColor: theme.border }]}>
             <TextInput
+              ref={subjectInput}
               value={subject}
               onChangeText={setSubject}
               placeholder="Subject"
@@ -685,15 +704,10 @@ function Composer({
               <View style={styles.flex}>
                 <ThemedText type="smallStrong">Signature</ThemedText>
                 <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
-                  {mailbox.signature}
+                  {markdownPreview(mailbox.signature)}
                 </ThemedText>
               </View>
-              <Switch
-                value={includeSignature}
-                onValueChange={setIncludeSignature}
-                trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
-                accessibilityLabel="Include signature"
-              />
+              <Toggle value={includeSignature} onChange={setIncludeSignature} label="Include signature" />
             </View>
           ) : null}
 
@@ -705,19 +719,8 @@ function Composer({
                   {source ? `${source.from} · ${fullDate(source.date)}` : 'Included below your message'}
                 </ThemedText>
               </View>
-              <Switch
-                value={includeQuote}
-                onValueChange={setIncludeQuote}
-                trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
-                accessibilityLabel="Include quoted message"
-              />
+              <Toggle value={includeQuote} onChange={setIncludeQuote} label="Include quoted message" />
             </View>
-          ) : null}
-
-          {!subject.trim() && allTo.length > 0 ? (
-            <ThemedText type="caption" themeColor="textMuted">
-              Add a subject to send.
-            </ThemedText>
           ) : null}
         </View>
       </KeyboardAwareScrollView>
@@ -733,16 +736,9 @@ function Composer({
           {Platform.OS !== 'web' ? (
             <IconButton icon="camera" label="Take a photo" color={theme.textSecondary} onPress={() => addAttachments('camera')} />
           ) : null}
-          <IconButton icon="calendar" label="Send later" color={theme.textSecondary} disabled={!canSend} onPress={openSchedule} />
           <View style={styles.flex} />
-          <Button
-            title={sending === 'schedule' ? 'Scheduling' : 'Send'}
-            icon="send"
-            size="sm"
-            loading={sending !== null}
-            disabled={!canSend}
-            onPress={confirmAndSend}
-          />
+          {/* Send itself is in the header, where every mail app keeps it. */}
+          <Button title="Send later" icon="calendar" variant="secondary" size="sm" loading={sending === 'schedule'} disabled={sending !== null} onPress={openSchedule} />
         </View>
       </KeyboardStickyView>
 
@@ -826,8 +822,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  groupButton: {
+    height: 36,
+  },
   ccToggle: {
-    paddingTop: 10,
+    minHeight: 36,
+    justifyContent: 'center',
   },
   subjectRow: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -874,11 +874,14 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    // The web header sets its items flush to the edge.
+    marginRight: Platform.OS === 'web' ? Spacing.four : 0,
   },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.two,
+    paddingLeft: Spacing.two,
+    paddingRight: Spacing.four,
     paddingTop: Spacing.one,
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: Spacing.one,

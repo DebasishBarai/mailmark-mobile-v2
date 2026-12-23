@@ -27,13 +27,6 @@ export function AppearanceScreen() {
           />
         ))}
       </Group>
-      <Group title="Sending">
-        <ListRow
-          title="Confirm before sending to invalid addresses"
-          icon="shield"
-          toggle={{ value: prefs.confirmSend, onChange: (v) => update('confirmSend', v) }}
-        />
-      </Group>
     </Screen>
   );
 }

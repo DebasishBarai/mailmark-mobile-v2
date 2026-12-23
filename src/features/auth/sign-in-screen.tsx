@@ -142,7 +142,15 @@ export function SignInScreen() {
           onPress={() => run('sign-up')}
         />
         <ThemedText type="caption" themeColor="textMuted" style={styles.center}>
-          By continuing you agree to the Terms ({WebLinks.terms.replace(/^https?:\/\//, '')}) and Privacy Policy.
+          By continuing you agree to the{' '}
+          <ThemedText type="captionStrong" themeColor="accentInk" accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(WebLinks.terms)}>
+            Terms
+          </ThemedText>{' '}
+          and{' '}
+          <ThemedText type="captionStrong" themeColor="accentInk" accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(WebLinks.privacy)}>
+            Privacy Policy
+          </ThemedText>
+          .
           {Platform.OS === 'ios' ? ' Passwords and passkeys from iCloud Keychain work here.' : ''}
         </ThemedText>
       </View>

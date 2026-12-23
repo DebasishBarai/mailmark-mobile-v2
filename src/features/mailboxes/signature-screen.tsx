@@ -1,14 +1,15 @@
 import { useMutation } from 'convex/react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
-import { LoadingState, Segmented } from '@/components/ui';
+import { HeaderButton, LoadingState, Segmented } from '@/components/ui';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { EmailBodyView } from '@/features/mail/email-body-view';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
@@ -32,6 +33,7 @@ function SignatureEditor({ mailbox }: { mailbox: Mailbox }) {
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const [busy, setBusy] = useState(false);
   const mailboxId = mailbox._id;
+  const leaving = useDiscardGuard(text !== (mailbox.signature ?? ''));
 
   const submit = async () => {
     setBusy(true);
@@ -39,6 +41,7 @@ function SignatureEditor({ mailbox }: { mailbox: Mailbox }) {
       await save({ mailboxId, signature: text });
       haptic('success');
       toast.show({ message: 'Signature saved', icon: 'check' });
+      leaving();
       router.back();
     } catch (err) {
       toast.show({ message: errorMessage(err), tone: 'error' });
@@ -52,13 +55,7 @@ function SignatureEditor({ mailbox }: { mailbox: Mailbox }) {
       <Stack.Screen
         options={{
           title: 'Signature',
-          headerRight: () => (
-            <Pressable onPress={submit} disabled={busy} hitSlop={10} accessibilityRole="button">
-              <ThemedText type="bodyStrong" themeColor="accent">
-                {busy ? 'Saving…' : 'Save'}
-              </ThemedText>
-            </Pressable>
-          ),
+          headerRight: () => <HeaderButton title={busy ? 'Saving…' : 'Save'} strong disabled={busy} onPress={submit} />,
         }}
       />
       <View style={styles.inner}>

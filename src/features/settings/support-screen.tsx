@@ -42,7 +42,7 @@ export function SupportScreen() {
   };
 
   return (
-    <Screen>
+    <Screen form>
       <Group title="Self-serve">
         <ListRow title="Getting started" icon="docs" onPress={() => WebBrowser.openBrowserAsync(`${WebLinks.docs}/getting-started`)} />
         <ListRow title="Domain setup" icon="domain" onPress={() => WebBrowser.openBrowserAsync(WebLinks.domainSetup)} />

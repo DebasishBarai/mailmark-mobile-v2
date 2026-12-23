@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { haptic } from '@/lib/haptics';
 
 export type SegmentedOption<T extends string> = {
   value: T;
@@ -33,7 +34,11 @@ export function Segmented<T extends string>({
         key={option.value}
         accessibilityRole="tab"
         accessibilityState={{ selected }}
-        onPress={() => onChange(option.value)}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={() => {
+          if (!selected) haptic('selection');
+          onChange(option.value);
+        }}
         style={({ pressed }) => [
           styles.item,
           !scrollable && styles.itemFlex,
@@ -47,7 +52,7 @@ export function Segmented<T extends string>({
           {option.label}
         </ThemedText>
         {option.count !== undefined ? (
-          <ThemedText type="caption" themeColor={selected ? 'accent' : 'textMuted'}>
+          <ThemedText type="caption" themeColor={selected ? 'accentInk' : 'textMuted'}>
             {option.count}
           </ThemedText>
         ) : null}
@@ -90,6 +95,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
+    minHeight: 38,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.sm,

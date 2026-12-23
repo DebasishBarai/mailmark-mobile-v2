@@ -3,7 +3,7 @@ import { useAction, useMutation } from 'convex/react';
 import { Stack, router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
@@ -13,6 +13,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { AVATAR_NOTE, pickAvatarImage } from '@/features/mailboxes/pick-avatar';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { WebLinks } from '@/lib/config';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
@@ -22,7 +23,7 @@ import { timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 
 import { ADDRESS_WHY, BusinessAddressForm } from './business-address';
-import { DNS_RECORD_GROUPS, canRetryMailFrom, dnsRecords, fullHost, zoneFile, type DnsRecord, type DnsRecordGroup } from './dns';
+import { DNS_RECORD_GROUPS, canRetryMailFrom, dnsProgress, dnsRecords, fullHost, zoneFile, type DnsRecord, type DnsRecordGroup } from './dns';
 import { RemovalNotice } from './removal-notice';
 
 export function DomainScreen({ id }: { id: string }) {
@@ -48,10 +49,7 @@ function DomainDetail({ domain, refreshing, onRefresh }: { domain: DomainWithReg
   const [busy, setBusy] = useState<'verify' | 'retry' | 'remove' | null>(null);
 
   const records = dnsRecords(domain);
-  // Progress counts what the owner should add. The receiving MX is optional, so
-  // counting it would leave an owner who rightly skips it short forever.
-  const tracked = records.filter((r) => r.group !== 'receiving');
-  const done = tracked.filter((r) => r.verified).length;
+  const { done, total } = dnsProgress(records);
   const domainMailboxes = (mailboxes.data ?? []).filter((m) => m.domainId === domain._id);
 
   const check = async () => {
@@ -165,7 +163,7 @@ function DomainDetail({ domain, refreshing, onRefresh }: { domain: DomainWithReg
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen form refreshing={refreshing} onRefresh={onRefresh}>
       <Stack.Screen
         options={{
           title: domain.domain,
@@ -180,12 +178,12 @@ function DomainDetail({ domain, refreshing, onRefresh }: { domain: DomainWithReg
           <View style={styles.flex}>
             <ThemedText type="heading">{domain.verified ? 'Verified' : 'Waiting for DNS'}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {done} of {tracked.length} records found
+              {done} of {total} records found
               {domain.lastVerificationCheckAt ? ` · checked ${timeAgo(domain.lastVerificationCheckAt)}` : ''}
             </ThemedText>
           </View>
         </View>
-        <ProgressBar value={tracked.length ? done / tracked.length : 0} color={domain.verified ? theme.success : theme.accent} />
+        <ProgressBar value={total ? done / total : 0} color={domain.verified ? theme.success : theme.accent} />
         {domain.lastVerificationError && !domain.verified ? (
           <ThemedText type="small" themeColor="warning">
             {domain.lastVerificationError}
@@ -245,7 +243,7 @@ function DomainDetail({ domain, refreshing, onRefresh }: { domain: DomainWithReg
         title="Mailboxes"
         accessory={
           <Pressable onPress={() => router.push({ pathname: '/new-mailbox', params: { domainId: domain._id } })} hitSlop={8}>
-            <ThemedText type="smallStrong" themeColor="accent">
+            <ThemedText type="smallStrong" themeColor="accentInk">
               Add
             </ThemedText>
           </Pressable>
@@ -330,6 +328,28 @@ function GroupIntro({ group, domain }: { group: DnsRecordGroup; domain: DomainWi
 function RecordCard({ record, domain, onCopy }: { record: DnsRecord; domain: string; onCopy: (text: string, what: string) => void }) {
   const theme = useTheme();
   const optional = record.group === 'receiving' && !record.verified;
+  // A record already in place needs nothing from the owner, so it folds to one
+  // line and leaves the screen to the ones still missing.
+  const [open, setOpen] = useState(false);
+  if (record.verified && !open) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: false }}
+        accessibilityLabel={`${record.purpose}, ${record.type} record, found. Show details`}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.record, { backgroundColor: pressed ? theme.backgroundSelected : theme.surfaceRaised, borderColor: theme.border }]}>
+        <View style={styles.recordTop}>
+          <Badge label={record.type} />
+          <ThemedText type="smallStrong" style={styles.flex}>
+            {record.purpose}
+          </ThemedText>
+          <Badge label="Found" tone="success" icon="check" />
+          <Icon name="chevronDown" size={14} color={theme.textMuted} />
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <View style={[styles.record, { backgroundColor: theme.surfaceRaised, borderColor: record.verified || optional ? theme.border : theme.warningSoft }]}>
       <View style={styles.recordTop}>
@@ -338,6 +358,7 @@ function RecordCard({ record, domain, onCopy }: { record: DnsRecord; domain: str
           {record.purpose}
         </ThemedText>
         {record.verified ? <Badge label="Found" tone="success" icon="check" /> : optional ? <Badge label="Optional" /> : <Badge label="Missing" tone="warning" />}
+        {record.verified ? <IconButton icon="chevronUp" label={`Hide ${record.purpose} details`} size={14} color={theme.textMuted} onPress={() => setOpen(false)} style={styles.fold} /> : null}
       </View>
       <ThemedText type="caption" themeColor="textMuted">
         {record.explanation}
@@ -434,6 +455,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  fold: {
+    width: 28,
+    height: 28,
   },
   field: {
     flexDirection: 'row',

@@ -1,7 +1,7 @@
 import { useMutation } from 'convex/react';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { useActionSheet } from '@/components/feedback/action-sheet';
@@ -11,6 +11,7 @@ import { Button, ErrorState, Field, Group, ListRow, LoadingState } from '@/compo
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { useTheme } from '@/hooks/use-theme';
+import { Alert } from '@/lib/alert';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
@@ -23,7 +24,7 @@ export function FoldersScreen() {
   const theme = useTheme();
   const toast = useToast();
   const sheet = useActionSheet();
-  const { setFolder } = useWorkspace();
+  const { selectMailbox, setFolder } = useWorkspace();
   const folders = useLiveQuery(api.inboxRules.listFolders, { mailboxId: mailboxId as Id<'mailboxes'> });
   const createFolder = useMutation(api.inboxRules.createFolder);
   const renameFolder = useMutation(api.inboxRules.renameFolder);
@@ -56,7 +57,13 @@ export function FoldersScreen() {
         {
           label: 'Open',
           icon: 'folder',
-          onPress: () => setFolder(f.key),
+          // This screen can belong to a mailbox other than the one open in Mail,
+          // and sits in a modal over whichever tab opened it.
+          onPress: () => {
+            selectMailbox(mailboxId as Id<'mailboxes'>);
+            setFolder(f.key);
+            router.dismissTo('/');
+          },
         },
         { label: 'Rename', icon: 'pencil', onPress: () => setRenaming({ id, name: f.name }) },
         {

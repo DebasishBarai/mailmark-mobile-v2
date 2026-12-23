@@ -52,7 +52,7 @@ export const SequenceCard = memo(function SequenceCard({ sequence, onPress }: { 
 function Stat({ label, value, accent, danger }: { label: string; value: number; accent?: boolean; danger?: boolean }) {
   return (
     <View>
-      <ThemedText type="bodyStrong" themeColor={danger ? 'danger' : accent ? 'accent' : 'text'}>
+      <ThemedText type="bodyStrong" themeColor={danger ? 'danger' : accent ? 'accentInk' : 'text'}>
         {value.toLocaleString()}
       </ThemedText>
       <ThemedText type="caption" themeColor="textMuted">

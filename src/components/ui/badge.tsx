@@ -20,7 +20,7 @@ export function Badge({ label, tone = 'neutral', icon, style }: BadgeProps) {
 
   const palette: Record<BadgeTone, { bg: string; fg: string }> = {
     neutral: { bg: theme.backgroundSelected, fg: theme.textSecondary },
-    accent: { bg: theme.accentSoft, fg: theme.accent },
+    accent: { bg: theme.accentSoft, fg: theme.accentInk },
     success: { bg: theme.successSoft, fg: theme.success },
     warning: { bg: theme.warningSoft, fg: theme.warning },
     danger: { bg: theme.dangerSoft, fg: theme.danger },
@@ -30,7 +30,7 @@ export function Badge({ label, tone = 'neutral', icon, style }: BadgeProps) {
   return (
     <View style={[styles.badge, { backgroundColor: palette[tone].bg }, style]}>
       {icon ? <Icon name={icon} size={11} color={palette[tone].fg} /> : null}
-      <ThemedText type="caption" color={palette[tone].fg} style={styles.text}>
+      <ThemedText type="captionStrong" color={palette[tone].fg}>
         {label}
       </ThemedText>
     </View>
@@ -46,8 +46,5 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: Spacing.two,
     borderRadius: Radius.pill,
-  },
-  text: {
-    fontWeight: '600',
   },
 });

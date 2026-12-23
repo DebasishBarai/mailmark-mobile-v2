@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
-    minHeight: 40,
+    minHeight: 44,
   },
   input: {
     flex: 1,

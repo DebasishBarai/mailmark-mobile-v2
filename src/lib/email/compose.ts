@@ -35,6 +35,13 @@ export function markdownToHtml(markdown: string): string {
   return marked.parse(markdown, { async: false }) as string;
 }
 
+/** Markdown as plain words for a one or two line preview: no **, no [text](link). */
+export function markdownPreview(markdown: string): string {
+  return htmlToText(markdownToHtml(markdown))
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
 export function replySubject(subject: string): string {
   return /^re:/i.test(subject.trim()) ? subject : `Re: ${subject}`;
 }

@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { HeaderButton } from '@/components/ui';
 import { ConnectionBanner } from '@/components/feedback/connection-banner';
 import { Colors } from '@/constants/theme';
 import { ConnectingScreen, useClerkFailed } from '@/features/auth/connecting-screen';
@@ -54,6 +55,22 @@ const navigationTheme = {
     },
   },
 };
+
+/**
+ * A modal with its own header. iOS gives a modal's first screen no back button,
+ * so without one the only way out is an unlabelled swipe down; Android and web
+ * draw their usual back arrow.
+ */
+function modal(title: string, close: 'Cancel' | 'Done' = 'Cancel') {
+  return {
+    presentation: 'modal' as const,
+    headerShown: true,
+    title,
+    ...(process.env.EXPO_OS === 'ios'
+      ? { headerLeft: () => <HeaderButton title={close} onPress={() => router.back()} /> }
+      : null),
+  };
+}
 
 export default function RootLayout() {
   const scheme = useColorSchemeName();
@@ -136,17 +153,17 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, gestureEnabled: false }}
         />
         <Stack.Screen name="campaign-new" options={{ presentation: 'modal', gestureEnabled: false }} />
-        <Stack.Screen name="add-domain" options={{ presentation: 'modal', headerShown: true, title: 'Add domain' }} />
-        <Stack.Screen name="new-mailbox" options={{ presentation: 'modal', headerShown: true, title: 'New mailbox' }} />
-        <Stack.Screen name="new-api-key" options={{ presentation: 'modal', headerShown: true, title: 'New API key' }} />
-        <Stack.Screen name="sender-group" options={{ presentation: 'modal', headerShown: true, title: 'Sender group' }} />
-        <Stack.Screen name="signature" options={{ presentation: 'modal', headerShown: true, title: 'Signature' }} />
-        <Stack.Screen name="setup-call" options={{ presentation: 'modal', headerShown: true, title: 'Free setup call' }} />
-        <Stack.Screen name="business-address" options={{ presentation: 'modal', headerShown: true, title: 'Mailing address' }} />
-        <Stack.Screen name="inbox-rules" options={{ presentation: 'modal', headerShown: true, title: 'Inbox rules' }} />
-        <Stack.Screen name="rule-editor" options={{ presentation: 'modal', headerShown: true, title: 'Rule' }} />
-        <Stack.Screen name="mail-folders" options={{ presentation: 'modal', headerShown: true, title: 'Folders' }} />
-        <Stack.Screen name="sort-sender" options={{ presentation: 'modal', headerShown: true, title: 'Always move' }} />
+        <Stack.Screen name="add-domain" options={modal('Add domain')} />
+        <Stack.Screen name="new-mailbox" options={modal('New mailbox')} />
+        <Stack.Screen name="new-api-key" options={modal('New API key')} />
+        <Stack.Screen name="sender-group" options={modal('Sender group')} />
+        <Stack.Screen name="signature" options={modal('Signature')} />
+        <Stack.Screen name="setup-call" options={modal('Free setup call')} />
+        <Stack.Screen name="business-address" options={modal('Mailing address')} />
+        <Stack.Screen name="inbox-rules" options={modal('Inbox rules', 'Done')} />
+        <Stack.Screen name="rule-editor" options={modal('Rule')} />
+        <Stack.Screen name="mail-folders" options={modal('Folders', 'Done')} />
+        <Stack.Screen name="sort-sender" options={modal('Always move')} />
         <Stack.Screen
           name="mailbox-picker"
           options={{

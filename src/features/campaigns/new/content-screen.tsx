@@ -1,17 +1,18 @@
 import { Stack, router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { ThemedText } from '@/components/themed-text';
-import { Card, Chip, Group, IconButton, ListRow, Segmented } from '@/components/ui';
+import { Card, Chip, Group, IconButton, ListRow, Segmented, Toggle } from '@/components/ui';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { EmailBodyView } from '@/features/mail/email-body-view';
 import { useWorkspace } from '@/features/workspace/workspace';
 import { ComposeBodyEditor, type ComposeBodyEditorHandle } from '@/features/compose/compose-body-editor';
 import { useFormatChooser } from '@/features/compose/use-format-chooser';
 import { useTheme } from '@/hooks/use-theme';
-import { buildBody } from '@/lib/email/compose';
+import { Alert } from '@/lib/alert';
+import { buildBody, markdownPreview } from '@/lib/email/compose';
 import { FORMAT_LABELS } from '@/lib/email/format';
 import { escapesMergeValues, extractMergeFields, mergeTag, replaceMergeTokens, resolveMergeFields } from '@/lib/merge-fields';
 
@@ -19,6 +20,7 @@ import { useCampaignDraft } from './draft';
 import { findUnfilledPlaceholders } from './placeholders';
 import { CAMPAIGN_TEMPLATES, renderTemplate, type CampaignTemplate } from './templates';
 import { StepFooter } from './step-footer';
+import { StepHeader } from './step-header';
 
 type Target = 'subject' | 'body';
 
@@ -85,9 +87,7 @@ export function ContentScreen() {
       <Stack.Screen options={{ title: 'Message' }} />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Step 2 of 4 · What they receive
-          </ThemedText>
+          <StepHeader step={2} hint="What they receive" />
           <Segmented
             value={tab}
             onChange={setTab}
@@ -152,14 +152,10 @@ export function ContentScreen() {
                   <View style={styles.flex}>
                     <ThemedText type="smallStrong">Include signature</ThemedText>
                     <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
-                      {mailbox.signature}
+                      {markdownPreview(mailbox.signature)}
                     </ThemedText>
                   </View>
-                  <Switch
-                    value={draft.includeSignature}
-                    onValueChange={(includeSignature) => update({ includeSignature })}
-                    trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
-                  />
+                  <Toggle value={draft.includeSignature} onChange={(includeSignature) => update({ includeSignature })} label="Include signature" />
                 </Card>
               ) : null}
               {unknown.length > 0 ? (
@@ -298,11 +294,6 @@ function TemplatePicker({
     const apply = () => onApply(renderTemplate(t, businessName));
     if (!replacing) return apply();
     const message = 'Replace your current subject and message with this template?';
-    // Alert does nothing on the web build.
-    if (process.env.EXPO_OS === 'web') {
-      if (window.confirm(message)) apply();
-      return;
-    }
     Alert.alert(t.name, message, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Replace', style: 'destructive', onPress: apply },

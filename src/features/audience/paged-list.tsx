@@ -13,6 +13,7 @@ export function PagedList<T extends { _id: string }>({
   header,
   renderItem,
   empty,
+  searching,
   refreshing,
   onRefresh,
 }: {
@@ -21,6 +22,8 @@ export function PagedList<T extends { _id: string }>({
   header?: ReactElement;
   renderItem: (item: T) => ReactNode;
   empty: { icon: IconName; title: string; description?: string };
+  /** A search is narrowing `items`, so an empty list may only mean "not loaded yet". */
+  searching?: boolean;
   refreshing: boolean;
   onRefresh: () => void;
 }) {
@@ -47,7 +50,19 @@ export function PagedList<T extends { _id: string }>({
       onEndReachedThreshold={0.5}
       onEndReached={() => page.canLoadMore && page.loadMore()}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
-      ListEmptyComponent={<EmptyState {...empty} />}
+      ListEmptyComponent={
+        searching && (page.canLoadMore || page.isLoadingMore) ? (
+          <EmptyState
+            {...empty}
+            description={`Nothing in the first ${page.items.length} matches.`}
+            actionLabel="Search more"
+            onAction={page.loadMore}
+            actionBusy={page.isLoadingMore}
+          />
+        ) : (
+          <EmptyState {...empty} />
+        )
+      }
       ListFooterComponent={page.isLoadingMore ? <LoadingState /> : <View style={{ height: Spacing.eight }} />}
     />
   );

@@ -1,17 +1,20 @@
 import { useMutation } from 'convex/react';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert } from 'react-native';
 
+import { useActionSheet } from '@/components/feedback/action-sheet';
 import { useToast } from '@/components/feedback/toast';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, EmptyState, ErrorState, Group, ListRow, LoadingState, Screen } from '@/components/ui';
 import { useWorkspace } from '@/features/workspace/workspace';
+import { Alert } from '@/lib/alert';
 import { WebLinks } from '@/lib/config';
 import { api } from '@/lib/convex/api';
 import { errorMessage } from '@/lib/convex/errors';
 import { useLiveQuery } from '@/lib/convex/hooks';
 import type { AwsAccount } from '@/lib/convex/types';
 import { timeAgo } from '@/lib/format';
+
+const STATUS: Record<AwsAccount['status'], string> = { pending: 'Pending', verified: 'Verified', failed: 'Failed' };
 
 /**
  * Bring-your-own-AWS accounts. Connecting one means deploying a
@@ -20,6 +23,7 @@ import { timeAgo } from '@/lib/format';
  */
 export function AwsAccountsScreen() {
   const toast = useToast();
+  const sheet = useActionSheet();
   const accounts = useLiveQuery(api.awsAccounts.listForCurrentUser, {});
   const remove = useMutation(api.awsAccounts.remove);
   const { domains } = useWorkspace();
@@ -65,9 +69,9 @@ export function AwsAccountsScreen() {
               subtitle={`${a.region} · ${a.awsAccountId ?? 'account id pending'}${a.sesSandbox ? ' · SES sandbox' : ''}${a.lastVerifiedAt ? ` · checked ${timeAgo(a.lastVerifiedAt)}` : ''}${a.lastError ? `\n${a.lastError}` : ''}`}
               subtitleLines={3}
               icon="cloud"
-              right={<Badge label={a.status} tone={a.status === 'verified' ? 'success' : a.status === 'failed' ? 'danger' : 'warning'} />}
-              onLongPress={() => confirmRemove(a)}
-              onPress={() => confirmRemove(a)}
+              right={<Badge label={STATUS[a.status]} tone={a.status === 'verified' ? 'success' : a.status === 'failed' ? 'danger' : 'warning'} />}
+              accessibilityHint="Shows actions"
+              onPress={() => sheet.show({ title: a.alias, options: [{ label: 'Disconnect account', icon: 'trash', destructive: true, onPress: () => confirmRemove(a) }] })}
               showChevron={false}
             />
           ))}
