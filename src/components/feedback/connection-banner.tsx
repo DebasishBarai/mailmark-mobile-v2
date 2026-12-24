@@ -12,6 +12,10 @@ import { Overlay } from './overlay';
 
 /** How long the socket must be down before saying so, to ride out blips. */
 const GRACE_MS = 2500;
+/** How long the sentence stays before only its icon is left. */
+const EXPLAIN_MS = 6000;
+/** Below the header, a modal's included, so its title and buttons stay in view. */
+const BELOW_HEADER = process.env.EXPO_OS === 'ios' ? 68 : 72;
 
 /**
  * Shown while the connection to Mailmark is down. Everything on screen stays
@@ -19,8 +23,6 @@ const GRACE_MS = 2500;
  * when the connection returns.
  */
 export function ConnectionBanner() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const state = useConvexConnectionState();
   const down = state.hasEverConnected && !state.isWebSocketConnected;
   const [graceOver, setGraceOver] = useState(false);
@@ -38,26 +40,46 @@ export function ConnectionBanner() {
 
   return (
     <Overlay>
-      <View pointerEvents="none" style={[styles.host, { top: insets.top + Spacing.one }]}>
-        <View
-          accessibilityLiveRegion="polite"
-          style={[styles.banner, { backgroundColor: theme.text }]}>
-          <Icon name="wifiOff" size={14} color={theme.background} />
+      <Banner />
+    </Overlay>
+  );
+}
+
+function Banner() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [brief, setBrief] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setBrief(true), EXPLAIN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <View pointerEvents="none" style={[styles.host, { top: insets.top + BELOW_HEADER }]}>
+      <View
+        accessible
+        accessibilityLiveRegion="polite"
+        accessibilityLabel="Offline. Changes will sync when you reconnect."
+        style={[styles.banner, brief && styles.brief, { backgroundColor: theme.text }]}>
+        <Icon name="wifiOff" size={14} color={theme.background} />
+        {brief ? null : (
           <ThemedText type="smallStrong" color={theme.background}>
             Offline · changes will sync when you reconnect
           </ThemedText>
-        </View>
+        )}
       </View>
-    </Overlay>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
+    left: Spacing.four,
+    right: Spacing.four,
+    // To the right: page titles and names start on the left.
+    alignItems: 'flex-end',
     zIndex: 900,
   },
   banner: {
@@ -67,5 +89,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: Radius.pill,
+  },
+  brief: {
+    paddingHorizontal: Spacing.two,
   },
 });

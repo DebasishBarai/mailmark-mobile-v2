@@ -553,7 +553,7 @@ function Composer({
       <Stack.Screen
         options={{
           title,
-          headerLeft: () => <HeaderButton title="Cancel" onPress={discard} />,
+          headerLeft: () => <HeaderButton title="Cancel" leading onPress={discard} />,
           headerRight: () => (
             <Pressable
               accessibilityRole="button"

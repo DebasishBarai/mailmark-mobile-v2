@@ -128,7 +128,12 @@ export function RecipientField({
 
   return (
     <View>
-      <Pressable style={[styles.row, { borderBottomColor: theme.border }]} onPress={() => input.current?.focus()}>
+      {/* A tap anywhere on the row starts typing. It is not itself an element to
+          a screen reader: iOS would then hide the input and tokens inside it. */}
+      <Pressable
+        accessible={false}
+        style={[styles.row, { borderBottomColor: theme.border }]}
+        onPress={() => input.current?.focus()}>
         <ThemedText type="body" themeColor="textMuted" style={styles.label}>
           {label}
         </ThemedText>

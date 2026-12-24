@@ -10,10 +10,12 @@ export type HeaderButtonProps = {
   strong?: boolean;
   disabled?: boolean;
   label?: string;
+  /** Stands before the title, which Android sets right against it. */
+  leading?: boolean;
 };
 
 /** A word in a navigation header: Cancel, Save, New. */
-export function HeaderButton({ title, onPress, strong, disabled, label }: HeaderButtonProps) {
+export function HeaderButton({ title, onPress, strong, disabled, label, leading }: HeaderButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,7 +24,7 @@ export function HeaderButton({ title, onPress, strong, disabled, label }: Header
       disabled={disabled}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.button, leading && styles.leading, pressed && styles.pressed]}>
       <ThemedText type={strong ? 'bodyStrong' : 'body'} themeColor={disabled ? 'textMuted' : 'accentInk'}>
         {title}
       </ThemedText>
@@ -36,6 +38,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     // The native header insets its items; the web one sets them flush to the edge.
     paddingHorizontal: process.env.EXPO_OS === 'web' ? Spacing.four : Spacing.one,
+  },
+  leading: {
+    paddingRight: process.env.EXPO_OS === 'ios' ? Spacing.one : Spacing.four,
   },
   pressed: {
     opacity: 0.6,

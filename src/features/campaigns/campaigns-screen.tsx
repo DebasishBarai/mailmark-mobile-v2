@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, EmptyState, ErrorState, IconButton, ListSkeleton, LoadingState, Segmented } from '@/components/ui';
@@ -63,6 +63,16 @@ function Header({ tab, onTab, counts }: { tab: Tab; onTab: (t: Tab) => void; cou
   );
 }
 
+/** Scrolls like the lists it stands in for, so the header insets it the same way. */
+function LoadingList({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.list}>
+      <Header tab={tab} onTab={onTab} counts={[]} />
+      <ListSkeleton avatar={false} rows={5} />
+    </ScrollView>
+  );
+}
+
 type ListProps = { tab: Tab; onTab: (t: Tab) => void; refreshing: boolean; onRefresh: () => void };
 
 function CampaignList({ tab, onTab, refreshing, onRefresh }: ListProps) {
@@ -81,10 +91,7 @@ function CampaignList({ tab, onTab, refreshing, onRefresh }: ListProps) {
 
   if (listable.length === 0 && (index.loading || (needed.size > 0 && !loader.paused))) {
     return (
-      <View style={styles.fill}>
-        <Header tab={tab} onTab={onTab} counts={[]} />
-        <ListSkeleton avatar={false} rows={5} />
-      </View>
+      <LoadingList tab={tab} onTab={onTab} />
     );
   }
   if (index.error && index.campaigns.length === 0) return <ErrorState error={index.error} onRetry={onRefresh} />;
@@ -145,10 +152,7 @@ function SequenceList({ tab, onTab, refreshing, onRefresh }: ListProps) {
 
   if (sequences.status === 'loading') {
     return (
-      <View style={styles.fill}>
-        <Header tab={tab} onTab={onTab} counts={[]} />
-        <ListSkeleton avatar={false} rows={4} />
-      </View>
+      <LoadingList tab={tab} onTab={onTab} />
     );
   }
   if (sequences.status === 'error') return <ErrorState error={sequences.error} onRetry={onRefresh} />;
@@ -178,9 +182,6 @@ function SequenceList({ tab, onTab, refreshing, onRefresh }: ListProps) {
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   header: {
     paddingBottom: Spacing.three,
   },
