@@ -31,6 +31,11 @@ import { isVCard, parseVCards } from './vcard';
 
 type Mode = null | 'paste' | 'sheet';
 
+/** Room kept above the keyboard for the button under a field. */
+const BUTTON_CLEARANCE = 88;
+/** The paste box is kept in view by its caret, so its empty lines count towards that room too. */
+const PASTE_HEIGHT = 120;
+
 export function AudienceScreen() {
   const theme = useTheme();
   const toast = useToast();
@@ -247,7 +252,10 @@ export function AudienceScreen() {
   return (
     <View style={styles.root}>
       <Stack.Screen options={{ title: 'Audience' }} />
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+      <KeyboardAwareScrollView
+        bottomOffset={mode === 'paste' ? BUTTON_CLEARANCE + PASTE_HEIGHT : BUTTON_CLEARANCE}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scroll}>
         <View style={styles.inner}>
           <StepHeader step={1} hint="Who receives this campaign" />
 
@@ -288,7 +296,7 @@ export function AudienceScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType={mode === 'sheet' ? 'url' : 'email-address'}
-                style={[styles.input, { color: theme.text, borderColor: theme.border, minHeight: mode === 'paste' ? 120 : 44 }]}
+                style={[styles.input, { color: theme.text, borderColor: theme.border, minHeight: mode === 'paste' ? PASTE_HEIGHT : 44 }]}
               />
               <Button
                 title={mode === 'sheet' ? 'Import sheet' : 'Add addresses'}

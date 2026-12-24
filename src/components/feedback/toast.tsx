@@ -1,5 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet } from 'react-native';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,6 +10,11 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Overlay } from './overlay';
+
+/** Clears the tab bar, or a footer's button. */
+const ABOVE_TAB_BAR = 96;
+/** Clears a toolbar that sits on the keyboard, as in Compose. */
+const ABOVE_KEYBOARD = 72;
 
 export type ToastInput = {
   message: string;
@@ -22,7 +29,7 @@ type ToastApi = { show: (toast: ToastInput) => void };
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** Transient confirmations ("Moved to Trash · Undo") above the tab bar, and above open modals. */
+/** Transient confirmations ("Moved to Trash · Undo") above the tab bar, the keyboard, and open modals. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<(ToastInput & { id: number }) | null>(null);
   const counter = useRef(0);
@@ -57,6 +64,13 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
   const insets = useSafeAreaInsets();
   const [anim] = useState(() => new Animated.Value(0));
 
+  // The keyboard's height is reported as a negative offset, 0 when it is closed.
+  const { height: keyboard } = useReanimatedKeyboardAnimation();
+  const rest = insets.bottom + ABOVE_TAB_BAR;
+  const lift = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.min(0, rest - ABOVE_KEYBOARD + keyboard.get()) }],
+  }));
+
   useEffect(() => {
     Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
@@ -74,7 +88,7 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
   const color = toast.tone === 'error' ? theme.danger : toast.tone === 'success' ? theme.success : theme.text;
 
   return (
-    <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + 96 }]}>
+    <Reanimated.View pointerEvents="box-none" style={[styles.host, { bottom: rest }, lift]}>
       <Animated.View
         accessibilityLiveRegion="polite"
         style={[
@@ -104,7 +118,7 @@ function ToastView({ toast, onDone }: { toast: ToastInput; onDone: () => void })
           </Pressable>
         ) : null}
       </Animated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 

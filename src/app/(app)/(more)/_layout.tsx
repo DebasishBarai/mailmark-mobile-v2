@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useStackOptions } from '@/hooks/use-stack-options';
+import { largeTitle, useStackOptions } from '@/hooks/use-stack-options';
 
 export const unstable_settings = { anchor: 'more' };
 
@@ -8,7 +8,7 @@ export default function MoreLayout() {
   const options = useStackOptions();
   return (
     <Stack screenOptions={options}>
-      <Stack.Screen name="more" options={{ title: 'More', headerLargeTitle: true }} />
+      <Stack.Screen name="more" options={{ title: 'More', ...largeTitle }} />
       <Stack.Screen name="domains" options={{ title: 'Domains' }} />
       <Stack.Screen name="domain/[id]" options={{ title: 'Domain' }} />
       <Stack.Screen name="mailboxes" options={{ title: 'Mailboxes' }} />

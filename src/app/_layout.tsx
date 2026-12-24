@@ -67,7 +67,7 @@ function modal(title: string, close: 'Cancel' | 'Done' = 'Cancel') {
     headerShown: true,
     title,
     ...(process.env.EXPO_OS === 'ios'
-      ? { headerLeft: () => <HeaderButton title={close} onPress={() => router.back()} /> }
+      ? { headerLeft: () => <HeaderButton title={close} leading onPress={() => router.back()} /> }
       : null),
   };
 }
