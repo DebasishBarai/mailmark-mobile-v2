@@ -2,8 +2,9 @@
 
 Every screen was read in code and rendered with mock data at 390pt in light and
 dark, plus empty, loading, error and signed-out states. The flows that changed
-were then run end to end in a browser. Nothing here was checked on a phone; see
-"Check on a device" below.
+were then run end to end in a browser, and later in the built apps on an iPhone
+simulator (iOS 26.5) and an Android emulator (Android 14), with demo data. None
+of it has been checked on a real phone; see "Check on a device" below.
 
 ## Fixed
 
@@ -70,10 +71,27 @@ were then run end to end in a browser. Nothing here was checked on a phone; see
   be clearer, but depends on what `currentStep` means on the server.
 - **Largest accessibility text sizes** were not tested.
 
+## Found in the built apps
+
+| Problem | Now |
+| --- | --- |
+| iOS 26: Campaigns, Insights and More had no visible title. A header with a background colour hides its own large title | The titles show |
+| The keyboard covered toasts. On Android, Send with nobody in To appeared to do nothing | Toasts rise above the keyboard |
+| New campaign: the keyboard covered Add addresses | The button stays above it |
+| The offline banner covered the page title and header buttons | It sits below the header and shrinks to an icon |
+| Android: Cancel touched the title in Compose | Spaced |
+| iOS: VoiceOver could not reach the To, Cc and Bcc inputs or their addresses | Reachable |
+
 ## Check on a device
+
+1 to 4 passed in the simulator and emulator, and 5 on Android. 6 has not been
+confirmed. All are worth trying on a real phone, along with signing in, which
+demo data skips.
 
 1. iOS: turn on app lock, open a draft, leave for 30 seconds, return.
 2. iOS: in New campaign, paste text with no addresses. The error should show.
 3. iOS: edit a signature and swipe the sheet down. It should ask.
 4. Android: press Back while a campaign is sending.
 5. Both: More → Help & support, focus Message. Send should stay above the keyboard.
+6. iOS: in Compose, tap Send with nobody in To. A message should show above the
+   keyboard. Then send an email.
